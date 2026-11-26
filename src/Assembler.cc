@@ -1,13 +1,14 @@
-#include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "Assembler.h"
 #include "Assembler_helpers.h"
 #include "ISADef.h"
 #include "processor.h"
+
+#include <fstream>
+#include <string>
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
@@ -24,25 +25,27 @@ typedef struct Label{
 } Label;
 
 
-absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(FILE *dasm, FILE *binary) {
+absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istream &, std::ostream &) {
   absl::flat_hash_map<std::string, Variable> variables;
 
   return variables;
 }
 
-absl::StatusOr<absl::flat_hash_map<std::string, Label>> ParseLabel(FILE *dasm, FILE *binary) {
+absl::StatusOr<absl::flat_hash_map<std::string, Label>> ParseLabel(std::istream &dasm, std::ostream &binary) {
   absl::flat_hash_map<std::string, Label> labels;
 
-  char line[MAX_ASM_LINE_LENGTH];
-  InstructionBits full = {0};
-  while (fgets(line, sizeof(line), dasm)) {
-    line[strcspn(line, "\n")] = '\0';
-    if (strnlen(line, MAX_ASM_LINE_LENGTH) < 2)// not just \n
+  std::string line;
+  while (std::getline(dasm, line)) {
+    if (line.size() < 2)
       continue;
-    
-    full.ins = build_one_binary_instruction(line);
-    fwrite(&full.ins, sizeof(uint64_t), 1, binary);
+
+    const Instruction instruction = build_one_binary_instruction(line.c_str());
+    binary.write(reinterpret_cast<const char *>(&instruction), sizeof instruction);
+    if (!binary)
+      return absl::InternalError("Failed to write instruction");
   }
+  if (dasm.bad() || !dasm.eof())
+    return absl::InternalError("Failed to read assembly input");
 
   return labels;
 }
@@ -55,85 +58,85 @@ bool ValidDasm(const char *filename) {
     return false;
   }
 
-  // Check if the file can be opened
-  FILE *file = fopen(filename, "r");
-  if (file == NULL) {
+  std::ifstream file(filename);
+  if (!file) {
     printf("Failed to open file: %s\n", filename);
     return false;
   }
 
-  bool line_too_long = false;
-
-  // so this buffer can be be big enought to hold more than the valid portion of a line
-  char line[MAX_ASM_LINE_LENGTH * 2];
-  while (fgets(line, sizeof(line), file)) {
-    line[strcspn(line, "\n")] = '\0';
-    if (strnlen(line, MAX_ASM_LINE_LENGTH) >= MAX_ASM_LINE_LENGTH) {
+  std::string line;
+  while (std::getline(file, line)) {
+    if (line.size() >= MAX_ASM_LINE_LENGTH) {
       printf("Line exceeds maximum length of %d characters: %s\n",
-             MAX_ASM_LINE_LENGTH, line);
-      line_too_long = true;
-      break;
+             MAX_ASM_LINE_LENGTH, line.c_str());
+      return false;
     }
   }
-
-  fclose(file);
-
-  if (line_too_long) {
+  if (file.bad() || !file.eof()) {
+    printf("Failed to read file: %s\n", filename);
     return false;
   }
-
   return true;
 }
 
 
-void assemble(const char *input_file, const char *output_file) {
-  FILE *dasm = fopen(input_file, "r");
-  FILE *binary = fopen(output_file, "wb");
+static absl::Status assemble(const char *input_file, const char *output_file) {
+  std::ifstream dasm(input_file);
+  if (!dasm)
+    return absl::InternalError(std::string("Failed to open input: ") + input_file);
+
+  std::ofstream binary(output_file, std::ios::binary);
+  if (!binary)
+    return absl::InternalError(std::string("Failed to open output: ") + output_file);
 
 ////////////////////////////////////////////////////////////////////////////////
 // I'll be changin this
   // To start, super limited version
   // I'm using the stack yet, but I'll put it far out
   uint64_t placeholder = sizeof(uint64_t) * 100;
-  fwrite(&placeholder, sizeof(uint64_t), 1, binary);
+  binary.write(reinterpret_cast<const char *>(&placeholder), sizeof placeholder);
 
   // TODO: once I have the lable, I should be putting this somewhere else -> I've got dif`
   // hardcode _start right after vector table, and have reset vector point
   // there
   placeholder = sizeof(uint64_t) * (INTERRUPT_COUNT + 1);
-  fwrite(&placeholder, sizeof(uint64_t), 1, binary);
+  binary.write(reinterpret_cast<const char *>(&placeholder), sizeof placeholder);
 
   placeholder = 0; // clear out the rest of the vector table
   for (uint8_t i = 0; i < INTERRUPT_COUNT - 1 - 2; i++) {
-    fwrite(&placeholder, sizeof(uint64_t), 1, binary);
+    binary.write(reinterpret_cast<const char *>(&placeholder), sizeof placeholder);
   }
 
   // TODO: removeme
   // just writing some stuff to the binary so I can see its working right
-  const char *text = "programmed!!Hi!!";
-  fwrite(text, 1, strlen(text), binary);
+  constexpr char text[] = "programmed!!Hi!!";
+  binary.write(text, sizeof text - 1);
+  if (!binary)
+    return absl::InternalError("Failed to write binary header");
 ////////////////////////////////////////////////////////////////////////////////
 
 
 
   // Start writing after vector table, I'm hardcoding start to go here.
-  absl::flat_hash_map<std::string, Variable> variables;
-  absl::StatusOr<absl::flat_hash_map<std::string, Variable>> data_or = ParseData(dasm, binary);
+  const absl::StatusOr<absl::flat_hash_map<std::string, Variable>> data_or =
+      ParseData(dasm, binary);
   if (!data_or.ok()) {
-    printf("Failed to parse data section");
-    return;
+    return data_or.status();
   }
   absl::flat_hash_map<std::string, Variable> labels = *std::move(data_or);
 
-  absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_or = ParseLabel(dasm, binary);
+
+  const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_or =
+      ParseLabel(dasm, binary);
   if (!label_or.ok()) {
-    printf("Failed to parse data section");
-    return;
+    return label_or.status();
   }
   // I shouldn't actually need the lables after this, I have written all the binary to the file already...
 
-  fclose(dasm);
-  fclose(binary);
+  binary.close();
+  if (!binary)
+    return absl::InternalError("Failed to close binary output");
+  return absl::OkStatus();
 }
 
 
@@ -185,7 +188,11 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  assemble(input_file, output_file);
+  const absl::Status status = assemble(input_file, output_file);
+  if (!status.ok()) {
+    fprintf(stderr, "%s\n", status.ToString().c_str());
+    return 1;
+  }
 
   return 0;
 }
