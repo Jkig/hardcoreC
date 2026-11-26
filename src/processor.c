@@ -153,6 +153,10 @@ program_actions debug(bool allow_dasm) {
     case '>':
       if (!allow_dasm) {
         printf("not allowed to run dasm right now\n");
+
+        // clear the input buffer
+        char c;
+        while ((c = getchar()) != '\n' && c != EOF) {}
         break;
       }
 
@@ -196,9 +200,11 @@ int main(int argc, char *argv[]) {
   bool dasm_interpereter = false;
   if (argc > 2) {
     if (strcmp(argv[2], "--debug") == 0) {
+      printf("Starting in --debug mode. Able to step through instructions and print registers\n");
       print_execute_instruction = true;
       debug_mode = true;
     } else if (strcmp(argv[2], "--dasm") == 0) {
+      printf("Starting in --dasm mode. Able to step through instructions and print registers, or execute assembly commands interactively\n");
       print_execute_instruction = true;
       debug_mode = true;
       dasm_interpereter = true;

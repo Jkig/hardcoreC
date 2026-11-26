@@ -41,14 +41,14 @@ gcc src/Assembler.cc src/Assembler_helpers.c -o assembler
 ## Processor/ emulator/ debugger program
 gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_like_stuff.c -o proc
 
-## run:
+## Run a binary:
 ./assembler testFiles/some_basic_instructions.dasm -o output
 
 ./proc output --debug
 
 -> then run `P` and press <enter> to see the registers
 
-## use dasm in the CPU directly
+## Use dasm in the CPU directly
 ./proc --dasm
 ```dasm
 .>>mov gp1, 7
