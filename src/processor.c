@@ -36,13 +36,13 @@ bool print_execute_instruction = false;
 
 
 void print_regs() {
-  printf("   PC:   0x%016lx  SP:  0x%016lx\n", registers.pc,
-      registers.sp);
-  printf("   Status: 0x%016lx\n\n", registers.status);
+  printf("   PC:   0x%016lx  SP:  0x%016lx\n", cpu.pc,
+      cpu.sp);
+  printf("   Status: 0x%016lx\n\n", cpu.status);
   for (uint8_t i = 0; i < GENERAL_PURPOSE_REGISTER_COUNT / 2; i++) {
     // I don't need to see everything
-    printf("\tgp[%d]:\t0x%016lx\t%ld\n", i, registers.gp[i],
-        registers.gp[i]);
+    printf("\tgp[%d]:\t0x%016lx\t%ld\n", i, cpu.gp[i],
+        cpu.gp[i]);
   }
   printf("\n");
 }
@@ -66,7 +66,7 @@ void executeInterrupts() {
       interrupt_signals &= ~(1 << voffset);
       if (voffset <= SYSTICK)
         // bare metal interrupts, allow programmer to specify
-        registers.pc = vtable_start[voffset];
+        cpu.pc = vtable_start[voffset];
       else
         // OS would catch these, but right now I'm implemeintg them in
         // a way that feels like hw?
@@ -81,11 +81,11 @@ void executeInterrupts() {
 
 void execute() {
   InstructionBits raw_instruction = {0};
-  if (registers.pc >= (uint64_t) &ram[RAM_SIZE_BYTES]) {
+  if (cpu.pc >= (uint64_t) &ram[RAM_SIZE_BYTES]) {
     printf("Congrats on the segfault!\n");
     printf("Tried to access an instruction outside of ram\n");
   }
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   if (print_execute_instruction) print_instruction(raw_instruction.ins);
   // I/O is a bit special, but I just put it in here
   instruction_table[raw_instruction.ins.opcode]();
@@ -172,8 +172,8 @@ program_actions debug(bool allow_dasm) {
         break;
       }
 
-      registers.pc = 0;
-      memcpy(&ram[registers.pc], &next_instruction.raw,
+      cpu.pc = 0;
+      memcpy(&ram[cpu.pc], &next_instruction.raw,
           sizeof(Instruction));
       break;
     default:
@@ -233,8 +233,8 @@ int main(int argc, char *argv[]) {
     }
   }
 
-  memcpy(&registers.sp, &ram[0], sizeof(uint64_t));
-  memcpy(&registers.pc, &ram[sizeof(uint64_t)], sizeof(uint64_t));
+  memcpy(&cpu.sp, &ram[0], sizeof(uint64_t));
+  memcpy(&cpu.pc, &ram[sizeof(uint64_t)], sizeof(uint64_t));
 
   while (true) {
     if (debug_mode) {
@@ -248,7 +248,7 @@ int main(int argc, char *argv[]) {
     while (interrupt_signals != 0) executeInterrupts();
 
     execute();
-    if ((registers.status & EXIT) != 0) break;
+    if ((cpu.status & EXIT) != 0) break;
   }
 
   while (true) {

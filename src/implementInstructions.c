@@ -40,22 +40,22 @@ uint64_t *get_register_ptr(uint8_t reg_id) {
   }
 
   switch (reg_id) {
-    case REG_PC:      return &registers.pc;
-    case REG_SP:      return &registers.sp;
-    case REG_STATUS:  return &registers.status;
-    default:          return &registers.gp[reg_id - GP_REGISTERS_OFFSET];
+    case REG_PC:      return &cpu.pc;
+    case REG_SP:      return &cpu.sp;
+    case REG_STATUS:  return &cpu.status;
+    default:          return &cpu.gp[reg_id - GP_REGISTERS_OFFSET];
   }
 }
 
 
 int get_register_id(uint64_t *reg_ptr) {
-  if (reg_ptr == &registers.pc)   return REG_PC;
-  if (reg_ptr == &registers.sp)   return REG_SP;
-  if (reg_ptr == &registers.status) return REG_STATUS;
+  if (reg_ptr == &cpu.pc)   return REG_PC;
+  if (reg_ptr == &cpu.sp)   return REG_SP;
+  if (reg_ptr == &cpu.status) return REG_STATUS;
 
-  if (reg_ptr >= &registers.gp[0] &&
-      reg_ptr <  &registers.gp[GENERAL_PURPOSE_REGISTER_COUNT]) {
-    return GP_REGISTERS_OFFSET + (int)(reg_ptr - &registers.gp[0]);
+  if (reg_ptr >= &cpu.gp[0] &&
+      reg_ptr <  &cpu.gp[GENERAL_PURPOSE_REGISTER_COUNT]) {
+    return GP_REGISTERS_OFFSET + (int)(reg_ptr - &cpu.gp[0]);
   }
 
   return -1;
@@ -65,12 +65,12 @@ int get_register_id(uint64_t *reg_ptr) {
 #define FETCH_3REGS(dst, srcA, srcB, val)                                \
 if (print_execute_instruction) printf("%s: exec\n", __func__);           \
 InstructionBits raw_instruction = {0};                                   \
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction)); \
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction)); \
   uint64_t *dst  = get_register_ptr(raw_instruction.ins.regA);           \
   uint64_t *srcA = get_register_ptr(raw_instruction.ins.regB);           \
   uint64_t *srcB = get_register_ptr(raw_instruction.ins.regC);           \
   uint32_t val = raw_instruction.ins.val;                                \
-  registers.pc += sizeof(Instruction);                                   \
+  cpu.pc += sizeof(Instruction);                                   \
   if (!(dst) || !(srcA) || !(srcB)) {                                    \
     printf("%s, Failure, NULL register\n", __func__);                    \
     invalid_instruction();                                               \
@@ -80,11 +80,11 @@ InstructionBits raw_instruction = {0};                                   \
 #define FETCH_2REGS(dst, src, val)                                       \
   if (print_execute_instruction) printf("%s: exec\n", __func__);         \
   InstructionBits raw_instruction = {0};                                 \
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction)); \
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction)); \
   uint64_t *dst  = get_register_ptr(raw_instruction.ins.regA);           \
   uint64_t *src  = get_register_ptr(raw_instruction.ins.regB);           \
   uint32_t val = raw_instruction.ins.val;                                \
-  registers.pc += sizeof(Instruction);                                   \
+  cpu.pc += sizeof(Instruction);                                   \
   if (!(dst) || !(src)) {                                                \
     printf("%s, Failure, NULL register\n", __func__);                    \
     invalid_instruction();                                               \
@@ -102,7 +102,7 @@ void op_INVALID() {
 
 
 void op_NOOP() {
-  registers.pc += sizeof(Instruction);
+  cpu.pc += sizeof(Instruction);
 }
 
 // TODO: op_TRUE_NOOP_SPIN -> needs interrupt to escape, same as op_INVALID,
@@ -113,10 +113,10 @@ void op_MOV_REG() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint64_t *dst = get_register_ptr(raw_instruction.ins.regA);
   uint64_t *src = get_register_ptr(raw_instruction.ins.regB);
-  registers.pc += sizeof(Instruction);
+  cpu.pc += sizeof(Instruction);
 
   if (!dst || !src) {
     printf("%s, Failure, NULL register\n", __func__);
@@ -132,10 +132,10 @@ void op_MOV_IMM_TO_LO() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint64_t *dst = get_register_ptr(raw_instruction.ins.regA);
   uint32_t val = raw_instruction.ins.val;
-  registers.pc += sizeof(Instruction);
+  cpu.pc += sizeof(Instruction);
 
   if (!dst) {
     printf("%s, Failure, NULL register\n", __func__);
@@ -152,10 +152,10 @@ void op_MOV_IMM_TO_HI() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint64_t *dst = get_register_ptr(raw_instruction.ins.regA);
   uint32_t val = raw_instruction.ins.val;
-  registers.pc += sizeof(Instruction);
+  cpu.pc += sizeof(Instruction);
 
   if (!dst) {
     printf("%s, Failure, NULL register\n", __func__);
@@ -303,11 +303,11 @@ void op_AND_SRC_IMM() {
 
 void op_OR_SRC_SRC() {
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint64_t *dst = get_register_ptr(raw_instruction.ins.regA);
   uint64_t *srcA = get_register_ptr(raw_instruction.ins.regB);
   uint64_t *srcB = get_register_ptr(raw_instruction.ins.regC);
-  registers.pc += sizeof(Instruction);
+  cpu.pc += sizeof(Instruction);
 
   if (!dst || !srcA || !srcB) {
     printf("%s, Failure, NULL register\n", __func__);
@@ -342,20 +342,20 @@ void op_B() {
   // TODO: Should I general branch be able to b to some register? I know its
   // already fairly limited
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint32_t val = raw_instruction.ins.val;
 
   if (!val) {
     printf("%s, Failure, NULL val, I'm not stopping it, but proc should "
         "fail here!!\n",
         __func__);
-    registers.pc = 0;// So its easy to see problem still
+    cpu.pc = 0;// So its easy to see problem still
     invalid_instruction();
     return;
   }
   // The value is assumed to always fit in the low 32 bits, this is a fine
   // assumption
-  registers.pc = val;
+  cpu.pc = val;
 }
 
 void op_BEQ() {
@@ -363,7 +363,7 @@ void op_BEQ() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint32_t val = raw_instruction.ins.val;
 
   if (!val) {
@@ -374,12 +374,12 @@ void op_BEQ() {
     return;
   }
 
-  if (registers.status && EQUAL) {
+  if (cpu.status && EQUAL) {
     // The value is assumed to always fit in the low 32 bits, this is a
     // fine assumption
-    registers.pc = val;
+    cpu.pc = val;
   } else {
-    registers.pc += sizeof(Instruction);
+    cpu.pc += sizeof(Instruction);
   }
 }
 
@@ -388,7 +388,7 @@ void op_BNEQ() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint32_t val = raw_instruction.ins.val;
 
   if (!val) {
@@ -399,12 +399,12 @@ void op_BNEQ() {
     return;
   }
 
-  if (!(registers.status && EQUAL)) {
+  if (!(cpu.status && EQUAL)) {
     // The value is assumed to always fit in the low 32 bits, this is a
     // fine assumption
-    registers.pc = val;
+    cpu.pc = val;
   } else {
-    registers.pc += sizeof(Instruction);
+    cpu.pc += sizeof(Instruction);
   }
 }
 
@@ -472,18 +472,18 @@ void op_CMP_IMM() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint64_t *cmp_reg = get_register_ptr(raw_instruction.ins.regA);
   uint32_t val = raw_instruction.ins.val;
-  registers.pc += sizeof(Instruction);
+  cpu.pc += sizeof(Instruction);
 
-  registers.status &= ~(COMPARISON_FLAGS);
+  cpu.status &= ~(COMPARISON_FLAGS);
   if (*cmp_reg < val) {
-    registers.status |= LESS;
+    cpu.status |= LESS;
   } else if (*cmp_reg > val) {
-    registers.status |= GREATER;
+    cpu.status |= GREATER;
   } else if (*cmp_reg == val) {
-    registers.status |= EQUAL;
+    cpu.status |= EQUAL;
   }
 }
 
@@ -492,18 +492,18 @@ void op_CMP_SRC() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
   uint64_t *cmp_reg1 = get_register_ptr(raw_instruction.ins.regA);
   uint64_t *cmp_reg2 = get_register_ptr(raw_instruction.ins.regB);
-  registers.pc += sizeof(Instruction);
+  cpu.pc += sizeof(Instruction);
 
-  registers.status &= ~(COMPARISON_FLAGS);
+  cpu.status &= ~(COMPARISON_FLAGS);
   if (*cmp_reg1 < *cmp_reg2) {
-    registers.status |= LESS;
+    cpu.status |= LESS;
   } else if (*cmp_reg1 > *cmp_reg2) {
-    registers.status |= GREATER;
+    cpu.status |= GREATER;
   } else if (*cmp_reg1 == *cmp_reg2) {
-    registers.status |= EQUAL;
+    cpu.status |= EQUAL;
   }
 }
 
@@ -512,8 +512,8 @@ void op_SW_INTERUPT() {
     printf("%s: exec\n", __func__); // Not seen in the macro here
   }
   InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[registers.pc], sizeof(Instruction));
-  registers.pc += sizeof(Instruction);
+  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
+  cpu.pc += sizeof(Instruction);
 
   /// interrupt_no is a register holding the value for the interrupt to
   /// trigger from software

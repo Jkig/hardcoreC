@@ -20,10 +20,10 @@ void interrupt(uint8_t interrupt_no) {
     return;
   }
 
-  uint64_t interrupt_sub_number     = registers.gp[INTERRUPT_SUB_NUMBER];
-  uint64_t interrupt_auxiliary_info = registers.gp[INTERRUPT_AUX_NUMBER];
-  uint64_t read_buff                = registers.gp[INTERRUPT_POINTER_1];
-  uint64_t write_buff               = registers.gp[INTERRUPT_POINTER_2];
+  uint64_t interrupt_sub_number     = cpu.gp[INTERRUPT_SUB_NUMBER];
+  uint64_t interrupt_auxiliary_info = cpu.gp[INTERRUPT_AUX_NUMBER];
+  uint64_t read_buff                = cpu.gp[INTERRUPT_POINTER_1];
+  uint64_t write_buff               = cpu.gp[INTERRUPT_POINTER_2];
 
   if (interrupt_sub_number == READ) {
     if (interrupt_auxiliary_info == SDT_IN) {
