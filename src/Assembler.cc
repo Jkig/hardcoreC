@@ -4,6 +4,7 @@
 
 #include "Assembler.h"
 #include "Assembler_helpers.h"
+#include "Dereks_Assembly.h"
 #include "ISADef.h"
 #include "processor.h"
 
@@ -84,35 +85,62 @@ static absl::StatusOr<std::string> ParseAscii(std::string_view operand) {
   return absl::InternalError("Unterminated .ascii value");
 }
 
-// AI written function
-static void PrintVariables(
-    const absl::flat_hash_map<std::string, Variable>& variables) {
-  if (variables.empty())
-    return;
-
-  std::vector<std::pair<std::string_view, Variable>> rows(
-      variables.begin(), variables.end());
-  std::sort(rows.begin(), rows.end(), [](const auto& left, const auto& right) {
-    return std::tie(left.second.offset_bytes, left.first) <
-           std::tie(right.second.offset_bytes, right.first);
-  });
+static void PrintSymbols(
+    const absl::flat_hash_map<std::string, Variable>& variables,
+    const absl::flat_hash_map<std::string, Label>& labels) {
+  struct Row {
+    std::string_view name;
+    uint64_t offset;
+    uint64_t size;
+  };
 
   constexpr std::size_t tab_width = 8;
   std::size_t name_tab_stop = 1;
-  for (const auto& [name, variable] : rows)
-    name_tab_stop = std::max(name_tab_stop, (name.size() + 1) / tab_width + 1);
+  std::size_t offset_tab_stop = 1;
+  auto sorted_rows = [&](const auto& symbols) {
+    std::vector<Row> rows;
+    rows.reserve(symbols.size());
+    for (const auto& [name, symbol] : symbols) {
+      rows.push_back({name, symbol.offset_bytes, symbol.size_bytes});
+      name_tab_stop = std::max(name_tab_stop, (name.size() + 1) / tab_width + 1);
+      const auto offset_width =
+          sizeof("offset_bytes=") - 1 + std::to_string(symbol.offset_bytes).size();
+      offset_tab_stop = std::max(offset_tab_stop, offset_width / tab_width + 1);
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& left, const Row& right) {
+      return std::tie(left.offset, left.name) < std::tie(right.offset, right.name);
+    });
+    return rows;
+  };
 
-  const uint64_t max_offset = rows.back().second.offset_bytes;
-  const std::size_t offset_tab_stop =
-      (sizeof("offset_bytes=") - 1 + std::to_string(max_offset).size()) / tab_width + 1;
+  const auto data_rows = sorted_rows(variables);
+  const auto text_rows = sorted_rows(labels);
+  auto print_section = [&](std::string_view heading, const std::vector<Row>& rows) {
+    std::cout << heading << '\n';
+    for (const auto& [name, offset, size] : rows) {
+      const std::string offset_text = "offset_bytes=" + std::to_string(offset);
+      std::cout << name << ':'
+                << std::string(name_tab_stop - (name.size() + 1) / tab_width, '\t')
+                << offset_text
+                << std::string(offset_tab_stop - offset_text.size() / tab_width, '\t')
+                << "size_bytes=" << size << '\n';
+    }
+  };
 
-  for (const auto& [key, val] : rows) {
-    const std::string offset = "offset_bytes=" + std::to_string(val.offset_bytes);
-    std::cout << key << ':'
-              << std::string(name_tab_stop - (key.size() + 1) / tab_width, '\t')
-              << offset << std::string(offset_tab_stop - offset.size() / tab_width, '\t')
-              << "size_bytes=" << static_cast<unsigned>(val.size_bytes) << std::endl;
+  print_section(".data", data_rows);
+  std::cout << '\n';
+  print_section(".text", text_rows);
+}
+
+bool IsInstruction(std::string_view line) {
+  if (line.empty() || line.front() != '\t') return false;
+
+  line.remove_prefix(1);
+  const std::string_view token = line.substr(0, line.find(' '));
+  for (std::string_view mnemonic : INSTRUCTION_NAMES) {
+    if (token == mnemonic) return true;
   }
+  return false;
 }
 
 absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istream &dasm, std::ostream &binary) {
@@ -126,7 +154,6 @@ absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istrea
     }
   }
 
-  bool first_var = false; // TODO there is a cleaner way to do this.
   uint64_t current_offset = 0;
   std::string current_name;
   Variable variable;
@@ -197,20 +224,64 @@ absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istrea
 
         variables[current_name] = variable;
       }
-
-      first_var = true;
     }
   } 
 
   return variables;
 }
 
+absl::StatusOr<absl::flat_hash_map<std::string, Label>> LabelSizes(std::istream &dasm) {
+  absl::flat_hash_map<std::string, Label> labels;
+
+  std::string line;
+  bool first_label = false;
+  uint64_t current_offset = 0;
+  uint64_t total_offset = 0;
+  std::string current_name;
+  Label label;
+  bool at_section_start = true;
+  while (std::getline(dasm, line)) {
+    if (line.starts_with(".section")) {
+      if (!at_section_start) break;
+      if (!line.contains(".text"))
+        return absl::InternalError("Not in text section??");
+      at_section_start = false;
+      continue;
+    }
+    if (line.empty()) continue;
+    at_section_start = false;
+
+  
+    if (!line.starts_with("\t")) {
+      if (first_label) {
+        labels[current_name] = label;
+      }
+
+      if (!line.contains(":")) return absl::InternalError("Line not parsable, " + line);
+      label.size_bytes = 0;
+      label.offset_bytes = total_offset;
+      current_name = line.substr(0,line.find(':'));
+      first_label = true;
+    } else {
+      if (!IsInstruction(line)) continue;
+      label.size_bytes += sizeof(Instruction);
+      total_offset += sizeof(Instruction);
+    }
+  }
+  if (first_label) {
+    labels[current_name] = label;
+  }
+
+  return labels;
+}
+
+
 absl::StatusOr<absl::flat_hash_map<std::string, Label>> ParseLabel(
     std::istream &dasm,
     std::ostream &binary,
-    absl::flat_hash_map<std::string, Variable> variables
+    absl::flat_hash_map<std::string, Variable> variables,
+    absl::flat_hash_map<std::string, Label> labels
   ) {
-  absl::flat_hash_map<std::string, Label> labels;
 
   std::string line;
   while (std::getline(dasm, line)) {
@@ -281,7 +352,7 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   uint64_t placeholder = sizeof(uint64_t) * 100;
   binary.write(reinterpret_cast<const char *>(&placeholder), sizeof placeholder);
 
-  // TODO: once I have the lable, I should be putting this somewhere else -> I've got dif`
+  // TODO: once I have the label, I should be putting this somewhere else -> I've got dif`
   // hardcode _start right after vector table, and have reset vector point
   // there
   placeholder = sizeof(uint64_t) * (INTERRUPT_COUNT + 1);
@@ -299,7 +370,7 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   if (!binary)
     return absl::InternalError("Failed to write binary header");
 ////////////////////////////////////////////////////////////////////////////////
-
+  uint64_t DATA_SECTION_ABS_OFFSET = sizeof()
 
 
   // Start writing after vector table, I'm hardcoding start to go here.
@@ -310,14 +381,30 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   }
   absl::flat_hash_map<std::string, Variable> variables = *std::move(data_or);
 
+  const std::streampos startLabel = dasm.tellg();
+  if (startLabel == std::streampos{-1}) {
+    return absl::InternalError("tellg failed");
+  }
+
+  const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_sizes_or =
+      LabelSizes(dasm);
+  if (!label_sizes_or.ok()) {
+    return label_sizes_or.status();
+  }
+  absl::flat_hash_map<std::string, Label> labels = *std::move(label_sizes_or);
+
+  PrintSymbols(variables, labels);
   return absl::OkStatus();
 
+  dasm.clear();
+  dasm.seekg(startLabel);
+
+
   const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_or =
-      ParseLabel(dasm, binary, variables);
+      ParseLabel(dasm, binary, variables, labels);
   if (!label_or.ok()) {
     return label_or.status();
   }
-  // I shouldn't actually need the lables after this, I have written all the binary to the file already...
 
   binary.close();
   if (!binary)
