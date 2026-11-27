@@ -7,8 +7,17 @@
 #include "ISADef.h"
 #include "processor.h"
 
+#include <algorithm>
+#include <array>
+#include <charconv>
 #include <fstream>
+#include <iostream>
 #include <string>
+#include <string_view>
+#include <system_error>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/status.h"
@@ -24,14 +33,183 @@ typedef struct Label{
   uint64_t offset_bytes;// offset from the start of section .text.
 } Label;
 
+constexpr std::string_view ascii = ".ascii";
 
-absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istream &, std::ostream &) {
+constexpr std::array<std::pair<std::string_view, uint8_t>, 5> Directives{{
+    {".byte", 1},
+    {".qword", 2},
+    {".hword", 4},
+    {".word", 8},
+    {ascii, 0},// this is special -> all 0 is variable or unknown
+}};
+
+constexpr uint8_t DirectiveSize(std::string_view key) noexcept {
+    for (const auto& [k, v] : Directives) {
+        if (k == key) {
+            return v;
+        }
+    }
+    return 0;
+}
+
+// AI written function
+static absl::StatusOr<std::string> ParseAscii(std::string_view operand) {
+  if (!operand.starts_with('"'))
+    return absl::InternalError("Expected a quoted .ascii value");
+
+  std::string bytes;
+  for (std::string_view::size_type i = 1; i < operand.size(); ++i) {
+    char ch = operand[i];
+    if (ch == '"') {
+      const auto trailing = operand.find_first_not_of(" \t\r", i + 1);
+      if (trailing != std::string_view::npos && operand[trailing] != ';')
+        return absl::InternalError("Unexpected text after .ascii value");
+      return bytes;
+    }
+    if (ch == '\\') {
+      if (++i == operand.size())
+        break;
+      switch (operand[i]) {
+        case 'n': ch = '\n'; break;
+        case 'r': ch = '\r'; break;
+        case 't': ch = '\t'; break;
+        case '0': ch = '\0'; break;
+        case '"':
+        case '\\': ch = operand[i]; break;
+        default: return absl::InternalError("Unknown escape in .ascii value");
+      }
+    }
+    bytes.push_back(ch);
+  }
+  return absl::InternalError("Unterminated .ascii value");
+}
+
+// AI written function
+static void PrintVariables(
+    const absl::flat_hash_map<std::string, Variable>& variables) {
+  if (variables.empty())
+    return;
+
+  std::vector<std::pair<std::string_view, Variable>> rows(
+      variables.begin(), variables.end());
+  std::sort(rows.begin(), rows.end(), [](const auto& left, const auto& right) {
+    return std::tie(left.second.offset_bytes, left.first) <
+           std::tie(right.second.offset_bytes, right.first);
+  });
+
+  constexpr std::size_t tab_width = 8;
+  std::size_t name_tab_stop = 1;
+  for (const auto& [name, variable] : rows)
+    name_tab_stop = std::max(name_tab_stop, (name.size() + 1) / tab_width + 1);
+
+  const uint64_t max_offset = rows.back().second.offset_bytes;
+  const std::size_t offset_tab_stop =
+      (sizeof("offset_bytes=") - 1 + std::to_string(max_offset).size()) / tab_width + 1;
+
+  for (const auto& [key, val] : rows) {
+    const std::string offset = "offset_bytes=" + std::to_string(val.offset_bytes);
+    std::cout << key << ':'
+              << std::string(name_tab_stop - (key.size() + 1) / tab_width, '\t')
+              << offset << std::string(offset_tab_stop - offset.size() / tab_width, '\t')
+              << "size_bytes=" << static_cast<unsigned>(val.size_bytes) << std::endl;
+  }
+}
+
+absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istream &dasm, std::ostream &binary) {
   absl::flat_hash_map<std::string, Variable> variables;
+
+  std::string line;
+  std::getline(dasm, line);
+  if (line.starts_with(".section")) {
+    if (!line.contains(".data")) {
+      return absl::InternalError("Not in data section??");
+    }
+  }
+
+  bool first_var = false; // TODO there is a cleaner way to do this.
+  uint64_t current_offset = 0;
+  std::string current_name;
+  Variable variable;
+  while (std::getline(dasm, line)) {
+    if (line.starts_with(".section")) break;
+    if (line.empty()) continue;
+
+    if (!line.starts_with("\t")) {
+      // must be starig a new variable
+      if (!line.contains(":")) return absl::InternalError("Line not parsable, " + line);
+      variable.size_bytes = 0;
+      variable.offset_bytes = 0;
+      current_name = line.substr(0,line.find(':'));
+    } else {
+      const std::string::size_type separator = line.find_first_of(" \t", 1);
+      const std::string directive = line.substr(1, separator - 1);
+      const std::string::size_type value_start =
+          separator == std::string::npos
+              ? std::string::npos
+              : line.find_first_not_of(" \t", separator);
+      if (value_start == std::string::npos || line[value_start] == ';')
+        return absl::InternalError("Missing value for directive: " + directive);
+      int size = DirectiveSize(directive);
+      if (size == 0){
+        if(directive == ascii) {
+          const absl::StatusOr<std::string> bytes =
+              ParseAscii(std::string_view(line).substr(value_start));
+          if (!bytes.ok())
+            return bytes.status();
+          if (bytes->size() > UINT8_MAX)
+            return absl::InternalError(".ascii value exceeds the maximum variable size");
+          binary.write(bytes->data(), bytes->size());
+          if (!binary)  return absl::InternalError("Failed to write ascii to binary output file");
+          variable.size_bytes = static_cast<uint8_t>(bytes->size());
+          variable.offset_bytes = current_offset;
+          variables[current_name] = variable;
+          current_offset += bytes->size();
+        } else {
+          return absl::InternalError("Unknown directive: " + directive);
+        }
+      } else {
+        const std::string value =
+            line.substr(value_start, line.find_first_of(" \t;\r", value_start) - value_start);
+        variable.size_bytes = size;
+        variable.offset_bytes = current_offset;
+        current_offset += size;
+
+        // write bytes to the buffer
+        if (value[0] == '-') {
+          int64_t val = 0;
+          std::from_chars_result result = std::from_chars(
+            value.data(), 
+            value.data() + value.size(), 
+            val
+          );
+          if (!(result.ec == std::errc())) return absl::InternalError("Failed to read value");
+          binary.write(reinterpret_cast<const char *>(&val), size);
+        } else {
+          uint64_t val = 0;
+          std::from_chars_result result = std::from_chars(
+            value.data(), 
+            value.data() + value.size(), 
+            val
+          );
+          if (!(result.ec == std::errc())) return absl::InternalError("Failed to read value");
+          binary.write(reinterpret_cast<const char *>(&val), size);
+        }
+
+        variables[current_name] = variable;
+      }
+
+      first_var = true;
+    }
+  } 
 
   return variables;
 }
 
-absl::StatusOr<absl::flat_hash_map<std::string, Label>> ParseLabel(std::istream &dasm, std::ostream &binary) {
+absl::StatusOr<absl::flat_hash_map<std::string, Label>> ParseLabel(
+    std::istream &dasm,
+    std::ostream &binary,
+    absl::flat_hash_map<std::string, Variable> variables
+  ) {
   absl::flat_hash_map<std::string, Label> labels;
 
   std::string line;
@@ -50,6 +228,10 @@ absl::StatusOr<absl::flat_hash_map<std::string, Label>> ParseLabel(std::istream 
   return labels;
 }
 
+// TODO:
+// make sure no newlines at the start of the file. I should have an intermediate version that is more certain of structure -> no blanklines
+// make sure all the secitons are present, and in the right order.
+// only one tab in a line
 bool ValidDasm(const char *filename) {
   // Check if the file has a .dasm extension
   const char *ext = strrchr(filename, '.');
@@ -66,6 +248,9 @@ bool ValidDasm(const char *filename) {
 
   std::string line;
   while (std::getline(file, line)) {
+    const std::string::size_type comment = line.find(';');
+    if (comment != std::string::npos)
+      line.resize(comment);
     if (line.size() >= MAX_ASM_LINE_LENGTH) {
       printf("Line exceeds maximum length of %d characters: %s\n",
              MAX_ASM_LINE_LENGTH, line.c_str());
@@ -123,11 +308,12 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   if (!data_or.ok()) {
     return data_or.status();
   }
-  absl::flat_hash_map<std::string, Variable> labels = *std::move(data_or);
+  absl::flat_hash_map<std::string, Variable> variables = *std::move(data_or);
 
+  return absl::OkStatus();
 
   const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_or =
-      ParseLabel(dasm, binary);
+      ParseLabel(dasm, binary, variables);
   if (!label_or.ok()) {
     return label_or.status();
   }
