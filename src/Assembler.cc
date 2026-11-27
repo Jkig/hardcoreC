@@ -345,35 +345,19 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   if (!binary)
     return absl::InternalError(std::string("Failed to open output: ") + output_file);
 
-////////////////////////////////////////////////////////////////////////////////
-// I'll be changin this
-  // To start, super limited version
-  // I'm using the stack yet, but I'll put it far out
-  uint64_t placeholder = sizeof(uint64_t) * 100;
-  binary.write(reinterpret_cast<const char *>(&placeholder), sizeof placeholder);
-
-  // TODO: once I have the label, I should be putting this somewhere else -> I've got dif`
-  // hardcode _start right after vector table, and have reset vector point
-  // there
-  placeholder = sizeof(uint64_t) * (INTERRUPT_COUNT + 1);
-  binary.write(reinterpret_cast<const char *>(&placeholder), sizeof placeholder);
-
-  placeholder = 0; // clear out the rest of the vector table
-  for (uint8_t i = 0; i < INTERRUPT_COUNT - 1 - 2; i++) {
-    binary.write(reinterpret_cast<const char *>(&placeholder), sizeof placeholder);
-  }
-
-  // TODO: removeme
+  uint64_t INITIAL_STACK_POINTER_SIZE = sizeof(uint64_t);
+  uint64_t INSTRUCTION_TABLE_SIZE = sizeof(uint64_t) * (INTERRUPT_COUNT);
+  uint64_t DATA_SECTION_ABS_OFFSET = INITIAL_STACK_POINTER_SIZE + INSTRUCTION_TABLE_SIZE;
+/// Deleteme ///////////////////////////////////////////////////////////////////
   // just writing some stuff to the binary so I can see its working right
   constexpr char text[] = "programmed!!Hi!!";
   binary.write(text, sizeof text - 1);
   if (!binary)
     return absl::InternalError("Failed to write binary header");
 ////////////////////////////////////////////////////////////////////////////////
-  uint64_t DATA_SECTION_ABS_OFFSET = sizeof()
+  binary.seekp(DATA_SECTION_ABS_OFFSET, std::ios::beg);
 
 
-  // Start writing after vector table, I'm hardcoding start to go here.
   const absl::StatusOr<absl::flat_hash_map<std::string, Variable>> data_or =
       ParseData(dasm, binary);
   if (!data_or.ok()) {
@@ -393,6 +377,7 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   }
   absl::flat_hash_map<std::string, Label> labels = *std::move(label_sizes_or);
 
+  // TODO: verify where I think I should be in the file after data seciton is at the same offset as I actually am in the file
   PrintSymbols(variables, labels);
   return absl::OkStatus();
 
@@ -405,6 +390,7 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   if (!label_or.ok()) {
     return label_or.status();
   }
+  // TODO: verify where I think I should be in the file after code seciton is at the same offset as I actually am in the file
 
   binary.close();
   if (!binary)
