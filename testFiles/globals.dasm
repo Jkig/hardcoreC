@@ -5,6 +5,15 @@ msg:
 counter:
 	.word 0
 
+byte_example:
+	.byte 42
+
+qword_example:
+	.qword 236
+
+hword_example:
+	.hword 68146
+
 .section .text
 _start:
 	mov gp0, 0

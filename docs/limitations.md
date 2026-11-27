@@ -25,7 +25,7 @@
 - All imediate values are decimal
 - All variables are char arrays or 64 bit
 later I'll add more:
-- char (1 byte), hword (2 byte), word (4 bytes), llong (8 bytes)
+- byte (1 byte), qword (2 byte), hword (4 bytes), word (8 bytes)
 - no .bss, its important in real programs (not so much these days), but not valuable for my leraning IMO
 - one file only
 - Be careful how you name things, I will swap stuff out blindly
