@@ -5,6 +5,7 @@
 - File 
 - I'll start by not actually having anything on the stack, all "locals" will actually go to some global, then get local variables working, globals should be easier, start there.
 - Do local variables remain offsets from the pointer to the current function frame, should I keep a register for top of the current stack? then ability to restore?
+- my pointers will not be larger than 31 bits, keeps every opcode being just one machine instruction (I don't have to mov twice to rab a pointer... which means I can easilly count my text size / offsets. Real limitation, could be worked around, doens't teach me anything to do so.)
 
 ### Whats not included in my C (yet?)
 - heap

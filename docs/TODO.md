@@ -1,8 +1,9 @@
+## Some notes:
+- how to think about the asm lables and variables.
+- is a variable only an address, that I can naively swap into the value portion of an instruction this doens't quite work, because theoredically I shoiuld be able to point to memory past uint32 from the 0x00 address. Therefor branching should be done to only an address held in some register. I think I want asm to look like b print_func, maybe I can only branch to a specific register, and only load and store can deal with addresses?
+
+
 ## Phase 1
-- When to start on cpp, just a little bit of stuff, linked list with vectors of descendant functions is super helpful.
-
-
-## Phase 2
 - Get my first real, not completely handmade binary to run properly, with a branch, load from ram, a few operations, its pretty close
 - Get this rolling and tested, basic I/O
 - Add "syscalls" with a software interrupt
@@ -15,7 +16,7 @@
 
 
 
-## Phase 3
+## Phase 2
 
 Order of operations to implement the c language in
 0. basic math stuff?

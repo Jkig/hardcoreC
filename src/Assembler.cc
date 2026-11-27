@@ -85,6 +85,44 @@ static absl::StatusOr<std::string> ParseAscii(std::string_view operand) {
   return absl::InternalError("Unterminated .ascii value");
 }
 
+// This can handle an address or lable.
+Instruction build_one_binary_instruction_address(std::string line,
+    const absl::flat_hash_map<std::string, Variable>& variables,
+    const absl::flat_hash_map<std::string, Label>& labels,
+    const uint64_t DataOffset,
+    const uint64_t TextOffset
+  ) {
+
+  std::string_view text = line;
+  text.remove_prefix(1); 
+  const auto mnemonic_end = text.find(' ');
+  if (text.substr(0, mnemonic_end) != MNEMONIC_MOV ||
+      mnemonic_end == std::string_view::npos)
+    return build_one_binary_instruction(line.c_str());
+  text = text.substr(0, text.find(';'));
+  if (!text.contains('&'))
+    return build_one_binary_instruction(line.c_str());
+
+  const auto address_start = text.find('&');
+  const auto address_end = text.find_first_of(" \t", address_start);
+  const std::string symbol(text.substr(address_start + 1,
+      address_end == std::string_view::npos ? std::string_view::npos
+                                           : address_end - address_start - 1));
+
+  uint64_t address;
+  if (const auto variable = variables.find(symbol); variable != variables.end()) {
+    address = DataOffset + variable->second.offset_bytes;
+  } else if (const auto label = labels.find(symbol); label != labels.end()) {
+    address = TextOffset + label->second.offset_bytes;
+  } else {
+    fprintf(stderr, "Unknown address symbol: %s\n", symbol.c_str());
+    return {};
+  }
+
+  line.replace(address_start + 1, symbol.size() + 1, std::to_string(address));
+  return build_one_binary_instruction(line.c_str());
+}
+
 static void PrintSymbols(
     const absl::flat_hash_map<std::string, Variable>& variables,
     const absl::flat_hash_map<std::string, Label>& labels) {
@@ -280,21 +318,29 @@ absl::StatusOr<absl::flat_hash_map<std::string, Label>> ParseLabel(
     std::istream &dasm,
     std::ostream &binary,
     absl::flat_hash_map<std::string, Variable> variables,
+    uint64_t VariablesOffset,
+    uint64_t LabelsOffset,
     absl::flat_hash_map<std::string, Label> labels
   ) {
 
+  const uint64_t data_offset = sizeof(uint64_t) * (INTERRUPT_COUNT + 1);
+  uint64_t text_offset = data_offset;
+  for (const auto& [name, variable] : variables)
+    text_offset = std::max(text_offset,
+                           data_offset + variable.offset_bytes + variable.size_bytes);
+
   std::string line;
   while (std::getline(dasm, line)) {
-    if (line.size() < 2)
-      continue;
+    if (!IsInstruction(line)) continue;
 
-    const Instruction instruction = build_one_binary_instruction(line.c_str());
+    const Instruction instruction =
+        build_one_binary_instruction_address(line, variables, labels, data_offset, text_offset);
+    if (instruction.opcode == INVALID) return absl::InternalError("Invalid instruction: " + line);
+
     binary.write(reinterpret_cast<const char *>(&instruction), sizeof instruction);
-    if (!binary)
-      return absl::InternalError("Failed to write instruction");
+    if (!binary) return absl::InternalError("Failed to write instruction");
   }
-  if (dasm.bad() || !dasm.eof())
-    return absl::InternalError("Failed to read assembly input");
+  if (dasm.bad() || !dasm.eof()) return absl::InternalError("Failed to read assembly input");
 
   return labels;
 }
@@ -365,7 +411,8 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
 
   uint64_t DataSize = 0;
   for (const auto& [name, variable] : variables) DataSize += variable.size_bytes;
-  if ((DATA_SECTION_ABS_OFFSET + DataSize) != binary.tellp()) return absl::InternalError("Wrong size after vairables?");
+  uint64_t TEXT_OFFSET = DATA_SECTION_ABS_OFFSET + DataSize;
+  if ((TEXT_OFFSET) != binary.tellp()) return absl::InternalError("Wrong size after vairables?");
 
   const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_sizes_or = LabelSizes(dasm);
   if (!label_sizes_or.ok()) return label_sizes_or.status();
@@ -373,20 +420,24 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
 
   uint64_t TextSize = 0;
   for (const auto& [name, labels] : labels) TextSize += labels.size_bytes;
-  if ((DATA_SECTION_ABS_OFFSET + DataSize + TextSize) != binary.tellp()) return absl::InternalError("Wrong size after labels?");
 
   PrintSymbols(variables, labels);
-  return absl::OkStatus();
 
   dasm.clear();
   dasm.seekg(startLabel);
 
 
   const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_or =
-      ParseLabel(dasm, binary, variables, DATA_SECTION_ABS_OFFSET + DataSize, labels);
+      ParseLabel(dasm, binary, variables, DATA_SECTION_ABS_OFFSET, DATA_SECTION_ABS_OFFSET + DataSize, labels);
   if (!label_or.ok()) {
     return label_or.status();
   }
+  if ((TEXT_OFFSET + TextSize) != binary.tellp()) return absl::InternalError("Wrong size after labels?");
+
+  const uint64_t entry_address = labels["_start"].offset_bytes + TEXT_OFFSET;
+  binary.seekp(sizeof(uint64_t), std::ios::beg);
+  binary.write(reinterpret_cast<const char*>(&entry_address), sizeof entry_address);
+  if (!binary) return absl::InternalError("Failed to write instruction");
 
   binary.close();
   if (!binary)
