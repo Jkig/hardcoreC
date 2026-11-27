@@ -146,7 +146,27 @@ Instruction build_one_binary_instruction(const char *line) {
       sizeof(direct_opcodes) / sizeof(StringToInt),
       elements.op, &opcode)) {
     res.opcode = opcode;
-    // these are largely all special?
+    if (opcode == B || opcode == BEQ || opcode == BNEQ) {
+      int target = 0;
+      if (elements.arg1[0] == 'g' && elements.arg1[1] == 'p' &&
+          elements.arg1[2] != '\0') {
+        const char *number = elements.arg1 + 2;
+        char *end;
+        long index = strtol(number, &end, 10);
+        if (isdigit((unsigned char)*number) && *end == '\0' &&
+            index < GENERAL_PURPOSE_REGISTER_COUNT) {
+          target = GP_REGISTERS_OFFSET + index;
+        }
+      } else if (elements.arg1[0] != '\0') {
+        target = get_reg_number(elements.arg1);
+      }
+
+      if (!target || elements.arg2[0] != '\0') {
+        printf("Branch requires exactly one target register\n");
+        return invalid_res;
+      }
+      res.regA = target;
+    }
     return res;
     
   } else if (lookup_value(mov, sizeof(mov) / sizeof(StringToInt),

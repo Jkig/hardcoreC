@@ -336,76 +336,34 @@ void op_XOR_SRC_IMM() {
   *dst = *src ^ val;
 }
 
-// I know that this *should* be a bit different, but I'm making assembler
-// simpler, so just load the value to PC
-void op_B() {
-  // TODO: Should I general branch be able to b to some register? I know its
-  // already fairly limited
-  InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
-  uint32_t val = raw_instruction.ins.val;
+static void branch(bool taken) {
+  if (taken) {
+    InstructionBits raw_instruction = {0};
+    memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
+    const uint64_t *target = get_register_ptr(raw_instruction.ins.regA);
 
-  if (!val) {
-    printf("%s, Failure, NULL val, I'm not stopping it, but proc should "
-        "fail here!!\n",
-        __func__);
-    cpu.pc = 0;// So its easy to see problem still
+    if (target && *target <= RAM_SIZE_BYTES - sizeof(Instruction)) {
+      cpu.pc = *target;
+      return;
+    }
+
+    printf("Invalid branch target\n");
     invalid_instruction();
-    return;
   }
-  // The value is assumed to always fit in the low 32 bits, this is a fine
-  // assumption
-  cpu.pc = val;
+
+  cpu.pc += sizeof(Instruction);
+}
+
+void op_B() {
+  branch(true);
 }
 
 void op_BEQ() {
-  if (print_execute_instruction) {
-    printf("%s: exec\n", __func__); // Not seen in the macro here
-  }
-  InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
-  uint32_t val = raw_instruction.ins.val;
-
-  if (!val) {
-    printf("%s, Failure, NULL val, I'm not stopping it, but proc should "
-        "fail here!!\n",
-        __func__);
-    invalid_instruction();
-    return;
-  }
-
-  if (cpu.status && EQUAL) {
-    // The value is assumed to always fit in the low 32 bits, this is a
-    // fine assumption
-    cpu.pc = val;
-  } else {
-    cpu.pc += sizeof(Instruction);
-  }
+  branch((cpu.status & EQUAL) != 0);
 }
 
 void op_BNEQ() {
-  if (print_execute_instruction) {
-    printf("%s: exec\n", __func__); // Not seen in the macro here
-  }
-  InstructionBits raw_instruction = {0};
-  memcpy(&raw_instruction.raw, &ram[cpu.pc], sizeof(Instruction));
-  uint32_t val = raw_instruction.ins.val;
-
-  if (!val) {
-    printf("%s, Failure, NULL val, I'm not stopping it, but proc should "
-        "fail here!!\n",
-        __func__);
-    invalid_instruction();
-    return;
-  }
-
-  if (!(cpu.status && EQUAL)) {
-    // The value is assumed to always fit in the low 32 bits, this is a
-    // fine assumption
-    cpu.pc = val;
-  } else {
-    cpu.pc += sizeof(Instruction);
-  }
+  branch((cpu.status & EQUAL) == 0);
 }
 
 void op_LOAD() {

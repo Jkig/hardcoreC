@@ -1,7 +1,4 @@
 ## Phase 1
-Order of operations to implement the rest of the operations in
-0. Branch related instructions
-
 - When to start on cpp, just a little bit of stuff, linked list with vectors of descendant functions is super helpful.
 
 
