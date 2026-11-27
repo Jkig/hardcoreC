@@ -9,10 +9,10 @@ byte_example:
 	.byte 42
 
 qword_example:
-	.qword 256
+	.qword 236
 
 hword_example:
-	.hword 65536
+	.hword 68146
 
 .section .text
 _start:

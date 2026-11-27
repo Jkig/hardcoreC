@@ -348,13 +348,6 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   uint64_t INITIAL_STACK_POINTER_SIZE = sizeof(uint64_t);
   uint64_t INSTRUCTION_TABLE_SIZE = sizeof(uint64_t) * (INTERRUPT_COUNT);
   uint64_t DATA_SECTION_ABS_OFFSET = INITIAL_STACK_POINTER_SIZE + INSTRUCTION_TABLE_SIZE;
-/// Deleteme ///////////////////////////////////////////////////////////////////
-  // just writing some stuff to the binary so I can see its working right
-  constexpr char text[] = "programmed!!Hi!!";
-  binary.write(text, sizeof text - 1);
-  if (!binary)
-    return absl::InternalError("Failed to write binary header");
-////////////////////////////////////////////////////////////////////////////////
   binary.seekp(DATA_SECTION_ABS_OFFSET, std::ios::beg);
 
 
@@ -370,14 +363,18 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
     return absl::InternalError("tellg failed");
   }
 
-  const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_sizes_or =
-      LabelSizes(dasm);
-  if (!label_sizes_or.ok()) {
-    return label_sizes_or.status();
-  }
+  uint64_t DataSize = 0;
+  for (const auto& [name, variable] : variables) DataSize += variable.size_bytes;
+  if ((DATA_SECTION_ABS_OFFSET + DataSize) != binary.tellp()) return absl::InternalError("Wrong size after vairables?");
+
+  const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_sizes_or = LabelSizes(dasm);
+  if (!label_sizes_or.ok()) return label_sizes_or.status();
   absl::flat_hash_map<std::string, Label> labels = *std::move(label_sizes_or);
 
-  // TODO: verify where I think I should be in the file after data seciton is at the same offset as I actually am in the file
+  uint64_t TextSize = 0;
+  for (const auto& [name, labels] : labels) TextSize += labels.size_bytes;
+  if ((DATA_SECTION_ABS_OFFSET + DataSize + TextSize) != binary.tellp()) return absl::InternalError("Wrong size after labels?");
+
   PrintSymbols(variables, labels);
   return absl::OkStatus();
 
@@ -386,11 +383,10 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
 
 
   const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_or =
-      ParseLabel(dasm, binary, variables, labels);
+      ParseLabel(dasm, binary, variables, DATA_SECTION_ABS_OFFSET + DataSize, labels);
   if (!label_or.ok()) {
     return label_or.status();
   }
-  // TODO: verify where I think I should be in the file after code seciton is at the same offset as I actually am in the file
 
   binary.close();
   if (!binary)
