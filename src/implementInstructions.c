@@ -489,7 +489,7 @@ void op_SW_INTERUPT() {
     return;
   }
 
-  interrupt_signals |= (1 << *interrupt_no);
+  interrupt_signals |= (uint64_t)1 << *interrupt_no;
 }
 
 // Globals
@@ -503,6 +503,8 @@ instruction instruction_table[OPCODE_COUNT] = {
   op_B,
   op_BEQ,
   op_BNEQ,
+  op_SW_INTERUPT,
+
   op_CMP_SRC,
   op_CMP_IMM,
 

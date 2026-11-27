@@ -13,6 +13,8 @@ enum {
   B,
   BEQ,
   BNEQ,
+  SYSC,
+
   CMP_SRC,
   CMP_IMM,
 

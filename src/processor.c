@@ -60,10 +60,10 @@ void executeInterrupts() {
   // than normal
 
   for (uint8_t voffset = 0; voffset < INTERRUPT_COUNT; voffset++) {
-    while ((interrupt_signals & (1 << voffset)) != 0) {
+    while ((interrupt_signals & ((uint64_t)1 << voffset)) != 0) {
       // Turn off the interrupt that triggered this, move this into the
       // interrupt implementetion if its ever needed to not happen
-      interrupt_signals &= ~(1 << voffset);
+      interrupt_signals &= ~((uint64_t)1 << voffset);
       if (voffset <= SYSTICK)
         // bare metal interrupts, allow programmer to specify
         cpu.pc = vtable_start[voffset];

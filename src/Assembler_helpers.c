@@ -146,7 +146,7 @@ Instruction build_one_binary_instruction(const char *line) {
       sizeof(direct_opcodes) / sizeof(StringToInt),
       elements.op, &opcode)) {
     res.opcode = opcode;
-    if (opcode == B || opcode == BEQ || opcode == BNEQ) {
+    if (opcode == B || opcode == BEQ || opcode == BNEQ || opcode == SYSC) {
       int target = 0;
       if (elements.arg1[0] == 'g' && elements.arg1[1] == 'p' &&
           elements.arg1[2] != '\0') {
@@ -162,7 +162,7 @@ Instruction build_one_binary_instruction(const char *line) {
       }
 
       if (!target || elements.arg2[0] != '\0') {
-        printf("Branch requires exactly one target register\n");
+        printf("%s requires exactly one register\n", elements.op);
         return invalid_res;
       }
       res.regA = target;

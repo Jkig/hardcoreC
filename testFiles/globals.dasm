@@ -56,8 +56,9 @@ main:
 
 print:
 						; prep syscall and send it off
-	mov gp8, 1			; its a read syscall
+	mov gp8, 2			; write syscall
 	mov gp9, 1			; set the fd (just std_out) 
-	mov gp10, &msg		; set the buffer
-	sysc 16				; SOFTWARE_INTERRUPT_LOW_1
+	mov gp11, &msg		; set the write buffer
+	mov gp10, 16		; SOFTWARE_INTERRUPT_LOW_1
+	sysc gp10
 						; return from print 

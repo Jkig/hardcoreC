@@ -31,6 +31,7 @@ static const char MNEMONIC_RSH[] = "rsh";
 static const char MNEMONIC_AND[] = "and";
 static const char MNEMONIC_OR[] = "or";
 static const char MNEMONIC_XOR[] = "xor";
+static const char MNEMONIC_SYSC[] = "sysc";
 
 static const char *const INSTRUCTION_NAMES[] = {
   MNEMONIC_NOOP,
@@ -39,6 +40,7 @@ static const char *const INSTRUCTION_NAMES[] = {
   MNEMONIC_B,
   MNEMONIC_BEQ,
   MNEMONIC_BNEQ,
+  MNEMONIC_SYSC,
   MNEMONIC_MOV,
   MNEMONIC_CMP,
   MNEMONIC_ADD,
@@ -82,6 +84,7 @@ static const StringToInt direct_opcodes[] = {
   {MNEMONIC_BEQ, BEQ},
   {MNEMONIC_BNEQ, BNEQ}, // TODO: I think I want to get rid of this, I'm keeping
                          // it streamlined
+  {MNEMONIC_SYSC, SYSC},
 };
 
 /* All instructions after this are really multiple opcodes, I'll call them
