@@ -166,6 +166,20 @@ Instruction build_one_binary_instruction(const char *line) {
         return invalid_res;
       }
       res.regA = target;
+    } else if (opcode == LOAD || opcode == STORE) {
+      const int reg_a = get_reg_number(elements.arg1);
+      const int reg_b = get_reg_number(elements.arg2);
+      const int register_limit = GP_REGISTERS_OFFSET + GENERAL_PURPOSE_REGISTER_COUNT;
+      const char *size = elements.arg3;
+      if (reg_a <= INVALID_REGISTER || reg_a >= register_limit ||
+          reg_b <= INVALID_REGISTER || reg_b >= register_limit ||
+          !size[0] || size[1] || !strchr("1248", size[0]) || elements.arg4[0]) {
+        printf("Load/store requires two registers and a byte size of 1, 2, 4, or 8\n");
+        return invalid_res;
+      }
+      res.regA = reg_a;
+      res.regB = reg_b;
+      res.val = size[0] - '0';
     }
     return res;
     

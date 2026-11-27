@@ -372,7 +372,7 @@ void op_LOAD() {
   // Encoding the bytes size as val
   FETCH_2REGS(dst, src, val);
 
-  if (val != 1 || val != 2 || val != 4 || val != 8) {
+  if (val != 1 && val != 2 && val != 4 && val != 8) {
     printf("%s, Failure, invalid size/ instruction, trying to load "
         "something that's wrong",
         __func__);
@@ -381,7 +381,7 @@ void op_LOAD() {
   }
 
   uint64_t pointer_to_mem_as_index = *src;
-  if ((pointer_to_mem_as_index + (val - 1)) >= RAM_SIZE_BYTES) {
+  if (pointer_to_mem_as_index > RAM_SIZE_BYTES - val) {
     // Shouldn't really ever load 0, but I'm modeling the hardware as
     // here, so its fine
     printf("%s, Memory out of range!", __func__);
@@ -389,11 +389,10 @@ void op_LOAD() {
     return;
   }
 
-  for (int8_t i = 0; i < val; i++) {
-    // TODO: Make sure my byte order is right
-    *dst = 0;
-    *dst += (ram[pointer_to_mem_as_index + i] << i);
-  }
+  uint64_t value = 0;
+  for (uint32_t i = 0; i < val; i++)
+    value |= (uint64_t)ram[pointer_to_mem_as_index + i] << (8 * i);
+  *dst = value;
 }
 
 void op_STORE() {
@@ -402,7 +401,7 @@ void op_STORE() {
   // Encoding the bytes size as val
   FETCH_2REGS(dst, src, val);
 
-  if (val != 1 || val != 2 || val != 4 || val != 8) {
+  if (val != 1 && val != 2 && val != 4 && val != 8) {
     printf("%s, Failure, invalid size/ instruction, trying to load "
         "something that's wrong",
         __func__);
@@ -411,7 +410,7 @@ void op_STORE() {
   }
 
   uint64_t pointer_to_mem_as_index = *dst;
-  if ((pointer_to_mem_as_index + (val - 1)) >= RAM_SIZE_BYTES) {
+  if (pointer_to_mem_as_index > RAM_SIZE_BYTES - val) {
     // Shouldn't really ever load 0, but I'm modeling the hardware as
     // here, so its fine
     printf("%s, Memory out of range!", __func__);
@@ -419,10 +418,8 @@ void op_STORE() {
     return;
   }
 
-  for (int8_t i = 0; i < val; i++) {
-    // TODO: Make sure my byte order is right
-    ram[pointer_to_mem_as_index + i] = ((*src && (0xFF << i)) >> i);
-  }
+  for (uint32_t i = 0; i < val; i++)
+    ram[pointer_to_mem_as_index + i] = (uint8_t)(*src >> (8 * i));
 }
 
 void op_CMP_IMM() {

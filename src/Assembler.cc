@@ -125,25 +125,32 @@ Instruction build_one_binary_instruction_address(std::string line,
 
 static void PrintSymbols(
     const absl::flat_hash_map<std::string, Variable>& variables,
-    const absl::flat_hash_map<std::string, Label>& labels) {
+    const absl::flat_hash_map<std::string, Label>& labels,
+    uint64_t data_offset, uint64_t text_offset) {
   struct Row {
     std::string_view name;
     uint64_t offset;
+    uint64_t absolute_offset;
     uint64_t size;
   };
 
   constexpr std::size_t tab_width = 8;
   std::size_t name_tab_stop = 1;
   std::size_t offset_tab_stop = 1;
-  auto sorted_rows = [&](const auto& symbols) {
+  std::size_t absolute_tab_stop = 1;
+  auto sorted_rows = [&](const auto& symbols, uint64_t section_offset) {
     std::vector<Row> rows;
     rows.reserve(symbols.size());
     for (const auto& [name, symbol] : symbols) {
-      rows.push_back({name, symbol.offset_bytes, symbol.size_bytes});
+      const uint64_t absolute_offset = section_offset + symbol.offset_bytes;
+      rows.push_back({name, symbol.offset_bytes, absolute_offset, symbol.size_bytes});
       name_tab_stop = std::max(name_tab_stop, (name.size() + 1) / tab_width + 1);
       const auto offset_width =
           sizeof("offset_bytes=") - 1 + std::to_string(symbol.offset_bytes).size();
       offset_tab_stop = std::max(offset_tab_stop, offset_width / tab_width + 1);
+      const auto absolute_width =
+          sizeof("absolute_offset_bytes=") - 1 + std::to_string(absolute_offset).size();
+      absolute_tab_stop = std::max(absolute_tab_stop, absolute_width / tab_width + 1);
     }
     std::sort(rows.begin(), rows.end(), [](const Row& left, const Row& right) {
       return std::tie(left.offset, left.name) < std::tie(right.offset, right.name);
@@ -151,16 +158,20 @@ static void PrintSymbols(
     return rows;
   };
 
-  const auto data_rows = sorted_rows(variables);
-  const auto text_rows = sorted_rows(labels);
+  const auto data_rows = sorted_rows(variables, data_offset);
+  const auto text_rows = sorted_rows(labels, text_offset);
   auto print_section = [&](std::string_view heading, const std::vector<Row>& rows) {
     std::cout << heading << '\n';
-    for (const auto& [name, offset, size] : rows) {
+    for (const auto& [name, offset, absolute_offset, size] : rows) {
       const std::string offset_text = "offset_bytes=" + std::to_string(offset);
+      const std::string absolute_text =
+          "absolute_offset_bytes=" + std::to_string(absolute_offset);
       std::cout << name << ':'
                 << std::string(name_tab_stop - (name.size() + 1) / tab_width, '\t')
                 << offset_text
                 << std::string(offset_tab_stop - offset_text.size() / tab_width, '\t')
+                << absolute_text
+                << std::string(absolute_tab_stop - absolute_text.size() / tab_width, '\t')
                 << "size_bytes=" << size << '\n';
     }
   };
@@ -421,7 +432,7 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   uint64_t TextSize = 0;
   for (const auto& [name, labels] : labels) TextSize += labels.size_bytes;
 
-  PrintSymbols(variables, labels);
+  PrintSymbols(variables, labels, DATA_SECTION_ABS_OFFSET, TEXT_OFFSET);
 
   dasm.clear();
   dasm.seekg(startLabel);
