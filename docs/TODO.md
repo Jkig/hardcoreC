@@ -6,11 +6,6 @@
 ## Phase 1 COMPLETE
 - I can now write legit programs in my assembly language, and run them on my emulated processor. I think this is really cool
 
-### Write some programs
-- Test every instruction program (basic level, can be inspected with the debugger)
-- Something to see how many operations I can get in a second....
-
-
 ## Phase 2 - High level language support
 - Basically just the compiler work
 
