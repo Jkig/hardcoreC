@@ -1,6 +1,7 @@
 #include "processor.h"
 #include "ISADef.h"
 #include <stdbool.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stddef.h>
@@ -13,7 +14,8 @@
 extern uint64_t program_state;
 extern uint64_t program_return;
 extern CPU cpu;
-extern volatile uint64_t interrupt_signals;  // bit field
+extern uint64_t interrupt_signals;  // bit field
+extern pthread_mutex_t interrupt_mutex;
 extern uint8_t ram[RAM_SIZE_BYTES];
 
 
@@ -489,7 +491,9 @@ void op_SW_INTERUPT() {
     return;
   }
 
+  pthread_mutex_lock(&interrupt_mutex);
   interrupt_signals |= (uint64_t)1 << *interrupt_no;
+  pthread_mutex_unlock(&interrupt_mutex);
 }
 
 // Globals

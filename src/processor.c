@@ -1,6 +1,12 @@
 // this isn't too bad
 //64 bit architecture
 #include <stdbool.h>
+#include <pthread.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <unistd.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -26,7 +32,8 @@ extern instruction instruction_table[OPCODE_COUNT];
 // Globals
 CPU cpu;
 alignas(8) uint8_t ram[RAM_SIZE_BYTES];
-volatile uint64_t interrupt_signals;  // bit field
+uint64_t interrupt_signals;
+pthread_mutex_t interrupt_mutex = PTHREAD_MUTEX_INITIALIZER;  // bit field
 uint64_t *vtable_start = (uint64_t *) (uint64_t) &ram[8];
 uint64_t program_return = 0;
 // TODO: I think I'll set up a convention that at the end of a program I read
@@ -49,6 +56,44 @@ void print_regs() {
 }
 
 
+static bool interrupt_listener_running = true;
+
+static bool listener_running(void) {
+  pthread_mutex_lock(&interrupt_mutex);
+  bool running = interrupt_listener_running;
+  pthread_mutex_unlock(&interrupt_mutex);
+  return running;
+}
+
+static void *listen_for_interrupts(void *unused) {
+  int fd = *(int *)unused;
+
+  char line[64];
+  size_t length = 0;
+  struct pollfd input = {fd, POLLIN, 0};
+  while (listener_running()) {
+    if (poll(&input, 1, 100) <= 0)
+      continue;
+
+    char ch;
+    while (listener_running() && read(fd, &ch, 1) == 1) {
+      if (ch == '\n') {
+        line[length] = '\0';
+        uint64_t mask = strtoull(line, NULL, 16);
+        pthread_mutex_lock(&interrupt_mutex);
+        interrupt_signals |= mask;
+        pthread_mutex_unlock(&interrupt_mutex);
+        length = 0;
+      } else if (length < sizeof(line) - 1) {
+        line[length++] = ch;
+      }
+    }
+  }
+
+  close(fd);
+  return NULL;
+}
+
 void executeInterrupts() {
   // lowest will be highest priority if there are multiple, so lowest
   // address in the vector table first
@@ -61,10 +106,14 @@ void executeInterrupts() {
   // than normal
 
   for (uint8_t voffset = 0; voffset < INTERRUPT_COUNT; voffset++) {
-    while ((interrupt_signals & ((uint64_t)1 << voffset)) != 0) {
+    while (true) {
+      pthread_mutex_lock(&interrupt_mutex);
+      bool pending = (interrupt_signals & ((uint64_t)1 << voffset)) != 0;
+      interrupt_signals &= ~((uint64_t)1 << voffset);
+      pthread_mutex_unlock(&interrupt_mutex);
+      if (!pending) break;
       // Turn off the interrupt that triggered this, move this into the
       // interrupt implementetion if its ever needed to not happen
-      interrupt_signals &= ~((uint64_t)1 << voffset);
       if (voffset <= SYSTICK)
         // bare metal interrupts, allow programmer to specify
         cpu.pc = vtable_start[voffset];
@@ -78,6 +127,18 @@ void executeInterrupts() {
     // then execute until it returns? this still needs work
   }
   // Switch context back
+}
+
+void checkForAndExecuteInterrupts() {
+  pthread_mutex_lock(&interrupt_mutex);
+  bool pending_interrupts = interrupt_signals != 0;
+  pthread_mutex_unlock(&interrupt_mutex);
+  while (pending_interrupts) {
+    executeInterrupts();
+    pthread_mutex_lock(&interrupt_mutex);
+    pending_interrupts = interrupt_signals != 0;
+    pthread_mutex_unlock(&interrupt_mutex);
+  }
 }
 
 void execute() {
@@ -235,6 +296,29 @@ int main(int argc, char *argv[]) {
   memcpy(&cpu.sp, &ram[0], sizeof(uint64_t));
   memcpy(&cpu.pc, &ram[sizeof(uint64_t)], sizeof(uint64_t));
 
+  const char *interrupt_path = "/tmp/dereks_interrupt";
+  if (mkfifo(interrupt_path, 0600) != 0 && errno != EEXIST) {
+    perror("mkfifo /tmp/dereks_interrupt");
+    return 1;
+  }
+  struct stat interrupt_file;
+  if (stat(interrupt_path, &interrupt_file) != 0 || !S_ISFIFO(interrupt_file.st_mode)) {
+    fprintf(stderr, "%s must be a named pipe\n", interrupt_path);
+    return 1;
+  }
+  int interrupt_fd = open(interrupt_path, O_RDWR | O_NONBLOCK);
+  if (interrupt_fd < 0) {
+    perror("open /tmp/dereks_interrupt");
+    return 1;
+  }
+  pthread_t interrupt_thread;
+  int thread_error = pthread_create(&interrupt_thread, NULL, listen_for_interrupts, &interrupt_fd);
+  if (thread_error != 0) {
+    fprintf(stderr, "pthread_create: %s\n", strerror(thread_error));
+    close(interrupt_fd);
+    return 1;
+  }
+
   struct timespec start_time, end_time;
   clock_gettime(CLOCK_MONOTONIC, &start_time);
 
@@ -247,7 +331,7 @@ int main(int argc, char *argv[]) {
         break;
     }
 
-    while (interrupt_signals != 0) executeInterrupts();
+    checkForAndExecuteInterrupts();
 
     execute();
     if ((cpu.status & EXIT) != 0) break;
@@ -257,6 +341,11 @@ int main(int argc, char *argv[]) {
   double elapsed_seconds = (end_time.tv_sec - start_time.tv_sec) +
       (end_time.tv_nsec - start_time.tv_nsec) / 1000000000.0;
   printf("Execution time: %.6f seconds\n", elapsed_seconds);
+
+  pthread_mutex_lock(&interrupt_mutex);
+  interrupt_listener_running = false;
+  pthread_mutex_unlock(&interrupt_mutex);
+  pthread_join(interrupt_thread, NULL);
 
   while (true && debug_mode) {
     printf("Program has exited, but you can still view the state with debugger\n");
