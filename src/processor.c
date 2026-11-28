@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdalign.h>
 #include <string.h>
+#include <time.h>
 
 #include "Assembler.h"
 #include "Assembler_helpers.h"
@@ -234,6 +235,9 @@ int main(int argc, char *argv[]) {
   memcpy(&cpu.sp, &ram[0], sizeof(uint64_t));
   memcpy(&cpu.pc, &ram[sizeof(uint64_t)], sizeof(uint64_t));
 
+  struct timespec start_time, end_time;
+  clock_gettime(CLOCK_MONOTONIC, &start_time);
+
   while (true) {
     if (debug_mode) {
       program_actions action = debug(dasm_interpereter);
@@ -248,6 +252,11 @@ int main(int argc, char *argv[]) {
     execute();
     if ((cpu.status & EXIT) != 0) break;
   }
+
+  clock_gettime(CLOCK_MONOTONIC, &end_time);
+  double elapsed_seconds = (end_time.tv_sec - start_time.tv_sec) +
+      (end_time.tv_nsec - start_time.tv_nsec) / 1000000000.0;
+  printf("Execution time: %.6f seconds\n", elapsed_seconds);
 
   while (true && debug_mode) {
     printf("Program has exited, but you can still view the state with debugger\n");
