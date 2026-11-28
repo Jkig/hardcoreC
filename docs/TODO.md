@@ -39,3 +39,6 @@ function calls
 - Every line starting with `'\t'` is a single instruction. set up to replace each thing with the address I'll write it to, which is just the start.
 
 - make an automated way to test these programs,,, on main, make a syscall for argv/argc, then judge prints. all info is taken on argc argv
+
+## Phase 3 - cleanup, not going to happen
+- using the same enums or defines I had in my c code would be nice.. Its kinda lame to be hardcoding all these numbers

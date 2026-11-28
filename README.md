@@ -1,13 +1,47 @@
-# Sometimes I get the itch to write some of these really cool things
-I wasn't intending to spend time on this, just have a quarentine to get it thorugh my fingers, but it's captured my interest more the more I've worked.
-I'm jumping in the deep end before reading the textbook/ manual, but will go for inspiration here or there in the moment.
-
-
-## How to explore the project
+## How to explore the project (start by trying it out)
 - I'll be working on a presentation for my website: https://www.derekleroux.com/home
 - See src/Dereks_Assembly.h for the assembly languages this processor can run
 - to understand how this whole thing works, see src/processor.h, then src/processor.c
 
+
+# How to test it out 
+## Assembler
+```bash
+g++ -std=c++23 src/Assembler.cc src/Assembler_helpers.c -o assembler $(pkg-config --cflags --libs absl_flat_hash_map absl_statusor)
+```
+
+## Processor/ emulator/ debugger program
+```bash
+gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_like_stuff.c -o proc
+```
+
+## Build a binary:
+```bash
+./assembler testFiles/EchoBack.dasm -o echo
+```
+
+## Run a program "echo"
+```bash
+./proc echo
+```
+
+
+## Run a program in debug mode to see what the processor is doing:
+```bash
+./proc echo --debug
+```
+- Press `P` then <enter> to see the registers, see the code for other supported commands
+
+## Use dasm in interactively
+```bash
+./proc --dasm
+.>>mov gp1, 7
+```
+- add >> then write the assembly instruction
+- you can also use debug commands
+
+
+# Background of the project
 
 ## All pieces of the project
 - my own (ARM inspired) limited ISA
@@ -29,27 +63,6 @@ I'm jumping in the deep end before reading the textbook/ manual, but will go for
     - It would be awesome to be able to over real serial copy a program into ram, then say start, and have I/O to a real terminal
 - On the software side, I think the software piece I'm least interseted in, which is surprising, is the compiler (lots of people are especially insterested here), c code -> dasm, I may be open to working on this with someone
 
-
-# Reference
-- https://developer.arm.com/documentation/dui0231/b/arm-instruction-reference
-
-
-# How to test it out 
-## Assembler
-g++ -std=c++23 src/Assembler.cc src/Assembler_helpers.c -o assembler $(pkg-config --cflags --libs absl_flat_hash_map absl_statusor)
-
-## Processor/ emulator/ debugger program
-gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_like_stuff.c -o proc
-
-## Run a binary:
-./assembler testFiles/helloWorld.dasm -o output
-
-./proc output --debug
-
--> then run `P` and press <enter> to see the registers
-
-## Use dasm in the CPU directly
-./proc --dasm
-```dasm
-.>>mov gp1, 7
-```
+## My motivation: Sometimes I get the itch to write some of these really cool things
+I wasn't intending to spend time on this, just have a quarentine to get it thorugh my fingers, but it's captured my interest more the more I've worked.
+I'm jumping in the deep end before reading the textbook/ manual, but will go for inspiration here or there in the moment.

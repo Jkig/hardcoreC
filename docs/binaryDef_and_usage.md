@@ -13,10 +13,14 @@
 ...
 0x00000200: End of the vector table (last entry)
 0x00000208: Start of memory after the vector table
+
+### The rest of the binary
 `section .data`, for as much space as it needs
 `section .data`, for as much space as it needs
-Stack growing up - not to be implemented for this phase yet.
-heap growing down - not to be implemented for this phase yet.
+
+### the rest of the ram
+Stack growing up
+heap growing down
 
 
 # I think I'll set aside a max of 100kb of space on the stack for this program to run out of

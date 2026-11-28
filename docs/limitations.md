@@ -21,18 +21,14 @@
 - All variables must be initialized
 - no forward declarations
 - wait a bit to cast
+- Be careful how you name things, I will swap stuff out blindly
 
 ### Limitations in my ASM
-- All imediate values are decimal
-- All variables are char arrays or 64 bit
-later I'll add more:
 - byte (1 byte), qword (2 byte), hword (4 bytes), word (8 bytes)
+- and asccii string
 - no .bss, its important in real programs (not so much these days), but not valuable for my leraning IMO
 - one file only
-- Be careful how you name things, I will swap stuff out blindly
 - its done in 2 passes, everything can see everyone else's addresses at any time
     - Maybe one pass,,, just create the offset at the start
     - **No local variables for now.... everything is a global...** -> this is how..
 - You cannot revisit a seciton. Once you are done with .data, you cannot go back
-
-#### The above aren't crazy undertakings, but I'll start simple
