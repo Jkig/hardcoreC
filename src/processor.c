@@ -120,12 +120,12 @@ program_actions debug(bool allow_dasm) {
   // debugging C, and I want to be able to place anything in any register.
   program_actions action = CONTINUE_PROGRAM;
   printf(".");
-  int cmd;
-  do {
-    cmd = getchar();
-  } while (cmd == '\n' || cmd == '\r');
+  char command[MAX_ASM_LINE_LENGTH];
+  if (!fgets(command, sizeof(command), stdin))
+    return END_PROGRAM;
+  command[strcspn(command, "\r\n")] = '\0';
 
-  switch (cmd) {
+  switch (command[0]) {
     case 'P':
       print_regs();
       action = SKIP_INSTRUCTION;
@@ -134,12 +134,17 @@ program_actions debug(bool allow_dasm) {
       // read address from user and print the contents of that address in
       // RAM
       printf("Enter address to print: ");
-      uint64_t addr;
-      scanf("%lx", &addr);
+      unsigned long long addr;
+      if (!fgets(command, sizeof(command), stdin) ||
+          sscanf(command, "%llx", &addr) != 1) {
+        action = SKIP_INSTRUCTION;
+        break;
+      }
       printf("Contents at address %016lx: %016lx\n", addr,
           *(uint64_t *)(&ram[addr]));
       action = SKIP_INSTRUCTION;
       break;
+    case '\0':
     case 's':
       // Step through the next instruction
       break;
@@ -153,24 +158,11 @@ program_actions debug(bool allow_dasm) {
     case '>':
       if (!allow_dasm) {
         printf("not allowed to run dasm right now\n");
-
-        // clear the input buffer
-        char c;
-        while ((c = getchar()) != '\n' && c != EOF) {}
         break;
       }
 
-      char c;
-      int i = 0;
-      char dasm_cmd[MAX_ASM_LINE_LENGTH] = {0};
-      while ((c = getchar()) != '\n' && c != EOF) {
-        if (i < MAX_ASM_LINE_LENGTH - 1) {
-          dasm_cmd[i++] = (char)c;
-        }
-      }
-
       InstructionBits next_instruction = {0};
-      next_instruction.ins = build_one_binary_instruction(&dasm_cmd[0]);
+      next_instruction.ins = build_one_binary_instruction(&command[1]);
       if (next_instruction.raw == 0) {
         printf("Invalid command\n");
         break;
