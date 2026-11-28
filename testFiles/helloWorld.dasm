@@ -43,7 +43,7 @@ exit:
 	; print the end of this, then close, I have the ability to stop the processor from register val, so update it
 	; update program status or something, I should have all starts go to here returning what main returned, and printing some standard message
 	; should be a bit better?
-	or status, status, 1024; EXIT
+	or status, status, 0x400; EXIT
 	add gp1, gp1, 1; Just in case I miss something, I can see what's up
 	mov gp0, &exit
 	b gp0

@@ -10,7 +10,6 @@
 - Echo program
 - Test every instruction program
 - Something to see how many operations I can get in a second....
-### I should add hex support, not having it is super annoying. -> if I read 0x, then use hex? -> no 0X
 
 
 ## Phase 2 - High level language support

@@ -103,6 +103,25 @@ int get_reg_number(const char *s) {
   return 0;
 }
 
+// AI written code
+static uint32_t parse_immediate(const char *immediate) {
+  const int negative = immediate[0] == '-';
+  const char *digits = immediate + negative;
+  int base = 10;
+  if (digits[0] == '0' && (digits[1] == 'x' || digits[1] == 'X')) {
+    digits += 2;
+    base = 16;
+  }
+
+  char *end;
+  const unsigned long long value = strtoull(digits, &end, base);
+  if (end == digits || *end || value > UINT32_MAX) {
+    printf("Invalid 32-bit immediate: %s\n", immediate);
+    return 0;
+  }
+  return negative ? 0u - (uint32_t)value : (uint32_t)value;
+}
+
 // maybe I make an intermediate that goes to the real op, and reorders, and
 // space sepearteds the arguments
 // zero is an invalid instruction
@@ -134,7 +153,7 @@ Instruction build_one_binary_instruction(const char *line) {
       // This is a nice trick, becuase my arithmetic ops are always
       // defined in number as _src then _imm
       opcode++;
-      res.val = atoi(elements.arg3);// TODO: bounds check, own func...
+      res.val = parse_immediate(elements.arg3);
     } else {
       res.regC = get_reg_number(elements.arg3);
     }
@@ -200,7 +219,7 @@ Instruction build_one_binary_instruction(const char *line) {
       // just MOV_LO
       // TODO: This is one of the small changes I make between human
       // readable asm and about to go to binary
-      res.val = atoi(elements.arg2);// TODO: bounds check, own func...
+      res.val = parse_immediate(elements.arg2);
     } else {
       res.regB = get_reg_number(elements.arg2);
     }
@@ -220,7 +239,7 @@ Instruction build_one_binary_instruction(const char *line) {
       // This is a nice trick, becuase my arithmetic ops are always
       // defined in number as _src then _imm
       opcode++;
-      res.val = atoi(elements.arg2);// TODO: bounds check, own func...
+      res.val = parse_immediate(elements.arg2);
     } else {
       res.regB = get_reg_number(elements.arg2);
     }
