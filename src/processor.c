@@ -257,9 +257,9 @@ int main(int argc, char *argv[]) {
     if ((cpu.status & EXIT) != 0) break;
   }
 
-  while (true) {
-    // So I can see state of program after exit
-    if (debug(false)) break;
+  while (true && debug_mode) {
+    printf("Program has exited, but you can still view the state with debugger\n");
+    if (debug(false) == END_PROGRAM) break;
   }
 
   return program_return;

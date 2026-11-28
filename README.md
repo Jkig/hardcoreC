@@ -42,7 +42,7 @@ g++ -std=c++23 src/Assembler.cc src/Assembler_helpers.c -o assembler $(pkg-confi
 gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_like_stuff.c -o proc
 
 ## Run a binary:
-./assembler testFiles/some_basic_instructions.dasm -o output
+./assembler testFiles/helloWorld.dasm -o output
 
 ./proc output --debug
 

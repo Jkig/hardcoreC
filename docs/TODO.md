@@ -3,20 +3,18 @@
 - is a variable only an address, that I can naively swap into the value portion of an instruction this doens't quite work, because theoredically I shoiuld be able to point to memory past uint32 from the 0x00 address. Therefor branching should be done to only an address held in some register. I think I want asm to look like b print_func, maybe I can only branch to a specific register, and only load and store can deal with addresses?
 
 
-## Phase 1
-- Get my first real, not completely handmade binary to run properly, with a branch, load from ram, a few operations, its pretty close
-- Get this rolling and tested, basic I/O
-- Add "syscalls" with a software interrupt
-    - Requires a new instruction/ opcode:
-    - one instruction, result in some register (or status?)
-        - take a register with a pointer (read/write, or nothing)
-        - syscall mumber. (Include read/writes)
-        right now, all I need is read and write from user, will pass this to the actual processor so I can take input
-        -> just whole lines into / out of fixed size buffers, keep it simple for now.
+## Phase 1 COMPLETE
+- I can now write legit programs in my assembly language, and run them on my emulated processor. I think this is really cool
+
+### Write some programs
+- Echo program
+- Test every instruction program
+- Something to see how many operations I can get in a second....
+### I should add hex support, not having it is super annoying. -> if I read 0x, then use hex? -> no 0X
 
 
-
-## Phase 2
+## Phase 2 - High level language support
+- Basically just the compiler work
 
 Order of operations to implement the c language in
 0. basic math stuff?

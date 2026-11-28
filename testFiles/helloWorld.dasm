@@ -23,23 +23,30 @@ _start:
 	mov gp2, 0
 	mov gp3, 7
 	mov gp4, 0
-	;mov gp5, 0
-	;mov gp6, 0
-	;mov gp7, 0
-	;mov gp8, 9
-	;mov gp9, 0
-	;mov gp10, 0
-	;mov gp11, 0
-	;mov gp12, 0
-	;mov gp13, 0
-	;mov gp14, 0
-	;mov gp15, 0
+	mov gp5, 0
+	mov gp6, 0
+	mov gp7, 0
+	mov gp8, 9
+	mov gp9, 0
+	mov gp10, 0
+	mov gp11, 0
+	mov gp12, 0
+	mov gp13, 0
+	mov gp14, 0
+	mov gp15, 0
 
 	; set up so I can return from main
 	mov gp5, &main
 	b gp5
+
+exit:
 	; print the end of this, then close, I have the ability to stop the processor from register val, so update it
 	; update program status or something, I should have all starts go to here returning what main returned, and printing some standard message
+	; should be a bit better?
+	or status, status, 1024; EXIT
+	add gp1, gp1, 1; Just in case I miss something, I can see what's up
+	mov gp0, &exit
+	b gp0
 
 main:
 	mov gp0, &counter	; put the address of counter into gp1
@@ -48,11 +55,9 @@ main:
 	store gp0, gp1, 8	; store into the 8 bytes at gp0 what is in gp1
 
 	mov gp0, &print
-	b gp0;
+	b gp0
 
-	; set up to return from print
-	mov gp4, print; not sure if this is how I want to do it
-	b gp4; not sure if this is how I want to do it
+
 
 print:
 						; prep syscall and send it off
@@ -62,3 +67,5 @@ print:
 	mov gp10, 16		; SOFTWARE_INTERRUPT_LOW_1
 	sysc gp10
 						; return from print 
+	mov gp0, &exit
+	b gp0
