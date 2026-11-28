@@ -7,7 +7,7 @@ length:
 
 .section .text
 _start:
-	; pc ans sc initialized by loading the binary
+	; pc and sp initialized by loading the binary
 	mov status, 0
 	mov gp0, 0
 	mov gp5, &main

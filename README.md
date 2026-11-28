@@ -10,17 +10,17 @@
 g++ -std=c++23 src/Assembler.cc src/Assembler_helpers.c -o assembler $(pkg-config --cflags --libs absl_flat_hash_map absl_statusor)
 ```
 
-## Processor/ emulator/ debugger program
+## Build the processor emulator
 ```bash
 gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_like_stuff.c -o proc
 ```
 
-## Build a binary:
+## Build a binary
 ```bash
 ./assembler testFiles/EchoBack.dasm -o echo
 ```
 
-## Run a program "echo"
+## Run a program "echo" on the emulator
 ```bash
 ./proc echo
 ```

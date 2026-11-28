@@ -1,0 +1,89 @@
+.section .data
+msg:
+	.ascii "Hello\n\0"
+
+counter:
+	.word 17
+
+.section .text
+_start:
+	; pc and sp initialized by loading the binary
+	mov status, 0
+	mov gp0, 0
+	mov gp5, &main
+	b gp5
+
+exit:
+	or status, status, 0x400; EXIT
+
+branchtest:
+	; I'll branch back to gp15 after this
+	noop
+
+main:
+	noop
+	; Just see the PC increment
+
+	mov gp0, &counter
+	load gp1, gp0, 8
+	add gp1, gp1, 1
+	store gp0, gp1, 8
+	; view the vairable in ram setting gp0, then getting update
+
+
+	mov gp14, &branchtest
+	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	b gp14
+	noop; get back here from branchtest
+
+	mov gp0, 0
+	cmp gp0, gp0
+	mov gp14, &branchtest
+	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	beq gp14
+	noop
+
+	mov gp1, 1
+	cmp gp0, gp0
+	mov gp14, &branchtest
+	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	beq gp14
+	noop
+
+
+	mov gp0, 0
+	cmp gp0, gp0
+	mov gp14, &branchtest
+	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	bneq gp14
+	noop
+
+	mov gp1, 1
+	cmp gp0, gp0
+	mov gp14, &branchtest
+	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	bneq gp14
+	noop
+
+	; prep syscall and send it off
+	mov gp8, 2			; write syscall
+	mov gp9, 1			; set the fd (just std_out) 
+	mov gp11, &msg		; set the write buffer
+	mov gp10, 16		; SOFTWARE_INTERRUPT_LOW_1
+	sysc gp10
+
+	mov gp0, 0
+	cmp gp0, gp0
+
+	mov gp1, 0
+	cmp gp0, gp1
+	
+	mov gp1, 1
+	cmp gp0, gp1
+
+	cmp gp0 0
+
+	cmp gp0 1
+
+	mov gp0, &exit
+	b gp0
