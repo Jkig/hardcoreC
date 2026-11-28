@@ -19,6 +19,7 @@ exit:
 branchtest:
 	; I'll branch back to gp15 after this
 	noop
+	b gp15
 
 main:
 	noop
@@ -32,21 +33,21 @@ main:
 
 
 	mov gp14, &branchtest
-	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	add gp15, pc, 8 ; save the address after the branch
 	b gp14
-	noop; get back here from branchtest
+	noop ; get back here from branchtest
 
 	mov gp0, 0
 	cmp gp0, gp0
 	mov gp14, &branchtest
-	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	add gp15, pc, 8 ; save the address after the branch
 	beq gp14
 	noop
 
 	mov gp1, 1
-	cmp gp0, gp0
+	cmp gp0, gp1
 	mov gp14, &branchtest
-	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	add gp15, pc, 8 ; save the address after the branch
 	beq gp14
 	noop
 
@@ -54,14 +55,14 @@ main:
 	mov gp0, 0
 	cmp gp0, gp0
 	mov gp14, &branchtest
-	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	add gp15, pc, 8 ; save the address after the branch
 	bneq gp14
 	noop
 
 	mov gp1, 1
-	cmp gp0, gp0
+	cmp gp0, gp1
 	mov gp14, &branchtest
-	add gp15, pc, 16 ;gp15 has the line after the next line in it at the end of this instruction
+	add gp15, pc, 8 ; save the address after the branch
 	bneq gp14
 	noop
 
@@ -84,6 +85,10 @@ main:
 	cmp gp0 0
 
 	cmp gp0 1
+
+	mov gp1, gp4
+
+	; MOV_IMM_TO_HI is not in use yet.
 
 	mov gp0, &exit
 	b gp0

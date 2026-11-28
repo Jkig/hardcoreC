@@ -164,7 +164,7 @@ void op_MOV_IMM_TO_HI() {
   }
 
   *dst &= 0x00000000FFFFFFFF;
-  *dst |= val;
+  *dst |= (uint64_t)val << 32;
 }
 
 void op_ADD_SRC_SRC() {
