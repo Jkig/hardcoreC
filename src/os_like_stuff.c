@@ -12,10 +12,9 @@ extern CPU cpu;
 extern volatile uint64_t interrupt_signals;  // bit field
 extern uint8_t ram[RAM_SIZE_BYTES];
 
-// Not locking myself itno this, but when a softare interrupt happens
 void interrupt(uint8_t interrupt_no) {
   if (interrupt_no != SOFTWARE_INTERRUPT_LOW_1) {
-    printf("I've only implemented SOFTWARE_INTERRUPT_LOW_1 for software "
+    printf("I've only implemented SOFTWARE_INTERRUPT_LOW_1 "
         "interrupts thus far");
     return;
   }
@@ -31,14 +30,15 @@ void interrupt(uint8_t interrupt_no) {
       int i = 0;
       while ((c = getchar()) != '\n' && c != EOF) {
         if (i < 640 - 1) {
-          ram[read_buff + i++] = (char)c;// TODO this is untested
+          ram[read_buff + i++] = (char)c;
         }
       }
-      ram[i++] = '\0';
+      ram[read_buff + i++] = '\n';
+      ram[read_buff + i++] = '\0';
     }
   } else if (interrupt_sub_number == WRITE) {
     if (interrupt_auxiliary_info == STD_OUT) {
-      printf("> %s", &ram[write_buff]);// hopefully it null termitates lol
+      printf("> %s", &ram[write_buff]);
     }
   } else {
     printf("Not implemented");

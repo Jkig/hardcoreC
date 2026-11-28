@@ -1,0 +1,41 @@
+.section .data
+msg:
+	.ascii "Write a message you want echoed back:\n\0"
+
+length:
+	.word 0
+
+.section .text
+_start:
+	; pc ans sc initialized by loading the binary
+	mov status, 0
+	mov gp0, 0
+	mov gp5, &main
+	b gp5
+
+exit:
+	or status, status, 0x400; EXIT
+
+main:
+	mov gp0, &echo
+	b gp0
+
+
+echo:
+						; prep syscall and send it off
+	mov gp8, 2			; write syscall
+	mov gp9, 1			; set the fd (just std_out) 
+	mov gp11, &msg		; set the buffer
+	mov gp1, 16			; SOFTWARE_INTERRUPT_LOW_1
+	sysc gp1
+
+	; Get some input
+						; prep syscall and send it off
+	mov gp8, 1			; read syscall
+	mov gp9, 0			; set the fd (just std_in) 
+	mov gp10, &msg		; set the buffer
+	mov gp1, 16			; SOFTWARE_INTERRUPT_LOW_1
+	sysc gp1
+	; start over again
+	mov gp0, &echo
+	b gp0
