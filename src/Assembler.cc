@@ -298,6 +298,8 @@ absl::StatusOr<absl::flat_hash_map<std::string, Label>> LabelSizes(std::istream 
       continue;
     }
     if (line.empty()) continue;
+    const auto first = line.find_first_not_of(" \t\r");
+    if (first == std::string::npos || line[first] == ';') continue;
     at_section_start = false;
 
   
@@ -471,6 +473,7 @@ int main(int argc, char *argv[]) {
   // take a file name etc..
   const char *input_file = NULL;
   const char *output_file = NULL;
+  bool include_stdlib = false;
 
   int i = 1; // skip argv[0]
 
@@ -486,6 +489,8 @@ int main(int argc, char *argv[]) {
             argv[0]);
         return 1;
       }
+    } else if (strcmp(arg, "--include_stdlib") == 0) {
+      include_stdlib = true;
     } else {
       // assume it's the input file
       if (input_file == NULL) {
@@ -509,6 +514,55 @@ int main(int argc, char *argv[]) {
   if (ValidDasm(input_file) == false) {
     printf("Invalid dasm file: %s\n", input_file);
     return 1;
+  }
+
+  struct TemporaryFile {
+    std::string name;
+    bool created = false;
+    ~TemporaryFile() {
+      if (created) std::remove(name.c_str());
+    }
+  } temporary;
+
+  if (include_stdlib) {
+    const std::string input_name = input_file;
+    const auto slash = input_name.find_last_of('/');
+    const auto basename = slash == std::string::npos ? 0 : slash + 1;
+    temporary.name = input_name.substr(0, basename) + "." +
+        input_name.substr(basename, input_name.size() - basename - 5) +
+        "_assembler_tmp.dasm";
+
+    std::ifstream input(input_file);
+    std::ifstream stdlib("testFiles/stdlib.dasm");
+    if (!input || !stdlib) {
+      fprintf(stderr, "Failed to open input or testFiles/stdlib.dasm\n");
+      return 1;
+    }
+    std::ofstream combined(temporary.name, std::ios::out | std::ios::noreplace);
+    if (!combined) {
+      fprintf(stderr, "Failed to create temporary file: %s\n", temporary.name.c_str());
+      return 1;
+    }
+    temporary.created = true;
+    bool inserted = false;
+    std::string line;
+    while (std::getline(input, line)) {
+      combined << line << '\n';
+      if (!inserted && line.starts_with(".section") && line.contains(".text")) {
+        while (std::getline(stdlib, line)) combined << line << '\n';
+        inserted = true;
+      }
+    }
+    combined.close();
+    if (!inserted || input.bad() || stdlib.bad() || !combined) {
+      fprintf(stderr, "Failed to insert standard library into .text section\n");
+      return 1;
+    }
+    input_file = temporary.name.c_str();
+    if (!ValidDasm(input_file)) {
+      fprintf(stderr, "Invalid combined dasm file: %s\n", input_file);
+      return 1;
+    }
   }
 
   const absl::Status status = assemble(input_file, output_file);

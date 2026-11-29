@@ -65,16 +65,3 @@ main:
 
 	mov gp0, &print
 	b gp0
-
-
-
-print:
-						; prep syscall and send it off
-	mov gp8, 2			; write syscall
-	mov gp9, 1			; set the fd (just std_out) 
-	mov gp11, &msg		; set the write buffer
-	mov gp10, 16		; SOFTWARE_INTERRUPT_LOW_1
-	sysc gp10
-						; return from print 
-	mov gp0, &exit
-	b gp0
