@@ -1,0 +1,80 @@
+; The idea behind this file is I want to in assebly be implementing the structures we all know form c
+; This can serve as a guide for building the compiler, I should know how to compile a c program by hand
+; before I think I can write a program which can do so.
+; I'll start with the fundemental strutures, then save them all.. May split it into different ones
+
+
+
+; ## remember to build incrementally I don't need to finish all the math commands, start with what matters
+; For my understanding to build -> I think I've written elsewhere. 
+
+; print is nice because I can see what's happening lol
+
+
+
+
+.section .data
+msg:
+	.ascii "Hello, world\n\0"
+
+counter:
+	.word 0
+
+byte_example:
+	.byte 42
+
+qword_example:
+	.qword 236
+
+hword_example:
+	.hword 68146
+
+.section .text
+_start:
+	; pc and sp initialized by loading the binary
+	mov status, 0
+	mov gp0, 0
+	mov gp1, 0
+	mov gp2, 0
+	mov gp3, 7
+	mov gp4, 0
+	mov gp5, 0
+	mov gp6, 0
+	mov gp7, 0
+	mov gp8, 9
+	mov gp9, 0
+	mov gp10, 0
+	mov gp11, 0
+	mov gp12, 0
+	mov gp13, 0
+	mov gp14, 0
+	mov gp15, 0
+
+	; set up so I can return from main
+	mov gp5, &main
+	b gp5
+
+exit:
+	or status, status, 0x400; EXIT
+
+main:
+	mov gp0, &counter	; put the address of counter into gp1
+	load gp1, gp0, 8	; Load 8 bytes form the address in gp0
+	add gp1, gp1, 1
+	store gp0, gp1, 8	; store into the 8 bytes at gp0 what is in gp1
+
+	mov gp0, &print
+	b gp0
+
+
+
+print:
+						; prep syscall and send it off
+	mov gp8, 2			; write syscall
+	mov gp9, 1			; set the fd (just std_out) 
+	mov gp11, &msg		; set the write buffer
+	mov gp10, 16		; SOFTWARE_INTERRUPT_LOW_1
+	sysc gp10
+						; return from print 
+	mov gp0, &exit
+	b gp0
