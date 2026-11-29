@@ -6,6 +6,10 @@
 ## Phase 1 COMPLETE
 - I can now write legit programs in my assembly language, and run them on my emulated processor. I think this is really cool
 
+# add a --include_stdlib flag to assembler, default will be that it does not include it
+- make sure to pull it out of the others, and test with this in use instead.. should have a seperate print test func?
+
+
 ## Phase 2 - High level language support
 - Basically just the compiler work
 

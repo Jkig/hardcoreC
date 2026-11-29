@@ -1,4 +1,65 @@
-; this defines the assembly (written in dasm (Derek's assembly) for standard functions, will contain _start, and similar)
-; I think this is where I would also want to write how function calls end up on the stack?
-; All my c files will pretend include this, and "actually" include the headers so I get nice syntax for them
-; I'll implement stdin/out here
+; Begin stdlib.dasm
+
+; this defines the assembly (written in dasm Derek's assembly) for some standard funcitons and runtime stuff
+; All my c files will pretend include this
+
+; Implement the fundemental print and readlines here
+
+_start:
+	; pc and sp initialized by loading the binary
+	mov status, 0
+	mov gp0, 0
+	mov gp1, 0
+	mov gp2, 0
+	mov gp3, 7
+	mov gp4, 0
+	mov gp5, 0
+	mov gp6, 0
+	mov gp7, 0
+	mov gp8, 9
+	mov gp9, 0
+	mov gp10, 0
+	mov gp11, 0
+	mov gp12, 0
+	mov gp13, 0
+	mov gp14, 0
+	mov gp15, 0
+
+	; set up so I can return from main and go straight to exit
+    ; Technically I should open some file descriptors here
+	mov gp5, &main
+	b gp5
+
+exit:
+    ; Technically I should close all file descripters here
+	or status, status, 0x400; EXIT
+
+main:
+	mov gp0, &counter	; put the address of counter into gp1
+	load gp1, gp0, 8	; Load 8 bytes form the address in gp0
+	add gp1, gp1, 1
+	store gp0, gp1, 8	; store into the 8 bytes at gp0 what is in gp1
+
+	mov gp0, &print
+	b gp0
+
+
+print:
+						; prep syscall and send it off
+	mov gp8, 2			; write syscall
+	mov gp9, 1			; set the fd (just std_out) 
+	mov gp11, &msg		; set the write buffer
+	mov gp10, 16		; SOFTWARE_INTERRUPT_LOW_1
+	sysc gp10
+						; return from print 
+	mov gp0, &exit
+	b gp0
+
+print_int:
+    ; Takes a single int, prints it. not as a string? do I have to stringify it in dasm??
+    ; This is easy for me to do in c lol, perhaps I should #include this stuff in every c file
+    ; then I can implement it with a simple call to print... I think that's right
+    ; means that the
+
+
+; End stdlib.dasm

@@ -2,6 +2,17 @@ import os
 import sys
 
 
+'''Markdown
+# Compilation phases
+- Cleanup and validate the C file
+- dumbly prepend my c stdlib (single file, always included)
+- compiler everything to asm
+- dumbly insert the stdlib.dasm into the start of the text seciton (default behavior, but allow it to be disabled with a flag)
+'''
+
+
+
+
 class ASTNode:
     def __init__(self, node_type, func_name=None):
         self.node_type = node_type
