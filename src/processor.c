@@ -173,6 +173,9 @@ size_t load_file_to_ram(const char *filename) {
 }
 
 program_actions debug(bool allow_dasm) {
+  // TODO: if in --dasm mode without a file, no skipping should be allowed,
+  // the user can only run what they've written interactively
+
   // TODO: latere I'll implement a lot larger debug mode, but for now just
   // step, print registers, and
   // adding a full on GDB isn't absolutely crazy hard. For now just print a

@@ -2,7 +2,8 @@
 #include <stdint.h>
 
 // as my compiler doesn't do anything with macros -> this is the way to print
-// variables
+// variables, I don't want to support string formatting, so its annother
+// helpful constraint.
 #define print_int(a) printf("%ld", (a))
 // Try a global
 
