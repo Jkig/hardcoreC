@@ -422,8 +422,8 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
 
   uint64_t DataSize = 0;
   for (const auto& [name, variable] : variables) DataSize += variable.size_bytes;
-  uint64_t TEXT_OFFSET = DATA_SECTION_ABS_OFFSET + DataSize;
-  if ((TEXT_OFFSET) != binary.tellp()) return absl::InternalError("Wrong size after vairables?");
+  uint64_t TEXT_ABS_OFFSET = DATA_SECTION_ABS_OFFSET + DataSize;
+  if ((TEXT_ABS_OFFSET) != binary.tellp()) return absl::InternalError("Wrong size after vairables?");
 
   const absl::StatusOr<absl::flat_hash_map<std::string, Label>> label_sizes_or = LabelSizes(dasm);
   if (!label_sizes_or.ok()) return label_sizes_or.status();
@@ -432,7 +432,7 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   uint64_t TextSize = 0;
   for (const auto& [name, labels] : labels) TextSize += labels.size_bytes;
 
-  PrintSymbols(variables, labels, DATA_SECTION_ABS_OFFSET, TEXT_OFFSET);
+  PrintSymbols(variables, labels, DATA_SECTION_ABS_OFFSET, TEXT_ABS_OFFSET);
 
   dasm.clear();
   dasm.seekg(startLabel);
@@ -443,12 +443,18 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   if (!label_or.ok()) {
     return label_or.status();
   }
-  if ((TEXT_OFFSET + TextSize) != binary.tellp()) return absl::InternalError("Wrong size after labels?");
+  if ((TEXT_ABS_OFFSET + TextSize) != binary.tellp()) return absl::InternalError("Wrong size after labels?");
 
-  const uint64_t entry_address = labels["_start"].offset_bytes + TEXT_OFFSET;
+  
+  const uint64_t start_of_stack = TEXT_ABS_OFFSET + TextSize;
+  binary.seekp(0, std::ios::beg);
+  binary.write(reinterpret_cast<const char*>(&start_of_stack), sizeof start_of_stack);
+  if (!binary) return absl::InternalError("Failed to write stack pointer");
+
+  const uint64_t entry_address = labels["_start"].offset_bytes + TEXT_ABS_OFFSET;
   binary.seekp(sizeof(uint64_t), std::ios::beg);
   binary.write(reinterpret_cast<const char*>(&entry_address), sizeof entry_address);
-  if (!binary) return absl::InternalError("Failed to write instruction");
+  if (!binary) return absl::InternalError("Failed to write program entry / reset vector");
 
   binary.close();
   if (!binary)
