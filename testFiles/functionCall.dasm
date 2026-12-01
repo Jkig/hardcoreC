@@ -1,0 +1,67 @@
+; Implement my first function call!!
+
+
+
+.section .data
+msg:
+	.ascii "Hello, world\n\0"
+
+counter:
+	.word 0
+
+.section .text
+_start:
+	; pc and sp initialized by loading the binary
+	mov status, 0
+	mov gp0, 0
+	mov gp1, 0
+	mov gp2, 0
+	mov gp3, 7
+	mov gp4, 0
+	mov gp5, 0
+	mov gp6, 0
+	mov gp7, 0
+	mov gp8, 9
+	mov gp9, 0
+	mov gp10, 0
+	mov gp11, 0
+	mov gp12, 0
+	mov gp13, 0
+	mov gp14, 0
+	mov gp15, 0
+
+	; set up so I can return from main
+	mov gp5, &main
+	b gp5
+
+exit:
+	or status, status, 0x400; EXIT
+
+
+; void foo(){}
+nullfunc:
+	asdc
+
+
+; Minimal useful function
+; int add1(int a) {return a+1}
+add_1:
+	asdc
+
+; More complext function
+; Takes a string, and two ints takes min of the two sizes, then prints that many, and returns it
+; chars and 
+; int complext(char *str, int a, int b) {
+; 	int my_min = min(a, b);
+; 	str[my_min] = '\0';
+; 	printf(str);
+; 	return my_min;
+}
+complex:
+	asdc
+
+main:
+	mov gp0, &counter	; put the address of counter into gp1
+	load gp1, gp0, 8	; Load 8 bytes form the address in gp0
+	add gp1, gp1, 1
+
