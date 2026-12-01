@@ -24,7 +24,7 @@ void interrupt(uint8_t interrupt_no) {
   uint64_t write_buff               = cpu.gp[INTERRUPT_POINTER_2];
 
   if (interrupt_sub_number == READ) {
-    if (interrupt_auxiliary_info == SDT_IN) {
+    if (interrupt_auxiliary_info == STD_IN) {
       char c;
       int i = 0;
       while ((c = getchar()) != '\n' && c != EOF) {

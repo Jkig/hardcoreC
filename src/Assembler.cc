@@ -447,7 +447,7 @@ static absl::Status assemble(const char *input_file, const char *output_file) {
   }
   if ((TEXT_ABS_OFFSET + TextSize) != binary.tellp()) return absl::InternalError("Wrong size after labels?");
 
-  
+  // TODO: am I off by one on the stack pointer? is it one less. its only wasting one word? but feels odd if its wrong.
   const uint64_t start_of_stack = TEXT_ABS_OFFSET + TextSize;
   binary.seekp(0, std::ios::beg);
   binary.write(reinterpret_cast<const char*>(&start_of_stack), sizeof start_of_stack);

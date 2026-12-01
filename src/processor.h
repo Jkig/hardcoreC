@@ -102,7 +102,7 @@ typedef enum {
 
 
 typedef enum {
-  SDT_IN,
+  STD_IN,
   STD_OUT,
   STD_ERR,
 } File_descriptors;
