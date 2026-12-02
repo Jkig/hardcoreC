@@ -196,12 +196,18 @@ absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istrea
   absl::flat_hash_map<std::string, Variable> variables;
 
   std::string line;
-  std::getline(dasm, line);
-  if (line.starts_with(".section")) {
-    if (!line.contains(".data")) {
-      return absl::InternalError("Not in data section??");
+  bool DataSectionFound = false;
+  while (std::getline(dasm, line)) {
+    if (line.starts_with(".section")) {
+      if (!line.contains(".data")) {
+        return absl::InternalError("Not in data section??");
+      } else {
+        DataSectionFound = true;
+        break;
+      }
     }
   }
+  if (!DataSectionFound) return absl::InternalError("No data section??");
 
   uint64_t current_offset = 0;
   std::string current_name;
@@ -209,6 +215,8 @@ absl::StatusOr<absl::flat_hash_map<std::string, Variable>> ParseData(std::istrea
   while (std::getline(dasm, line)) {
     if (line.starts_with(".section")) break;
     if (line.empty()) continue;
+    if (line.starts_with(";")) continue;
+    if (line.starts_with("\t;")) continue;
 
     if (!line.starts_with("\t")) {
       // must be starig a new variable
