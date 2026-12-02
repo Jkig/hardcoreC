@@ -12,26 +12,26 @@ counter:
 .section .text
 _start:
 	; pc and sp initialized by loading the binary
-	mov status, 0
-	mov gp0, 0
-	mov gp1, 0
-	mov gp2, 0
-	mov gp3, 7
-	mov gp4, 0
-	mov gp5, 0
-	mov gp6, 0
-	mov gp7, 0
+	mov status, 32
+	mov gp0, 1
+	mov gp1, 2
+	mov gp2, 3
+	mov gp3, 4
+	mov gp4, 5
+	mov gp5, 6
+	mov gp6, 7
+	mov gp7, 8
 	mov gp8, 9
-	mov gp9, 0
-	mov gp10, 0
-	mov gp11, 0
-	mov gp12, 0
-	mov gp13, 0
-	mov gp14, 0
-	mov gp15, 0
+	mov gp9, 10
+	mov gp10, 11
+	mov gp11, 12
+	mov gp12, 13
+	mov gp13, 14
+	mov gp14, 15
+	mov gp15, 16
 
 	; set up so I can return from main
-	mov gp5, &main
+	mov gp5, &main_nullfunc
 	b gp5
 
 exit:
@@ -40,7 +40,10 @@ exit:
 
 ; void foo(){}
 nullfunc:
-	asdc
+	; function would genearlly do something, then go back to earlier state, with only xyz changed (incl. return params..?)
+	load gp15, sp, 8
+	sub sp, sp, 8
+	mov pc, gp15
 
 
 ; Minimal useful function
@@ -56,12 +59,102 @@ add_1:
 ; 	str[my_min] = '\0';
 ; 	printf(str);
 ; 	return my_min;
-}
+; }
 complex:
 	asdc
 
-main:
-	mov gp0, &counter	; put the address of counter into gp1
-	load gp1, gp0, 8	; Load 8 bytes form the address in gp0
-	add gp1, gp1, 1
+main_nullfunc:
+	; view register state before / after
+	; everything should be the same, except there is something on the stack, and the stack pointer is advanced by 2,
+	; and the pc is skipped back the branch
 
+
+	add sp, sp, 8	; increment sp for the return value
+	add sp, sp, 8	; increment sp for the return value's size
+
+	add sp, sp, 8	; take up space on the stack for this register
+	store sp, status, 8; Store the value of status on the stack
+	
+	add sp, sp, 8
+	store sp, gp0, 8
+	add sp, sp, 8
+	store sp, gp1, 8
+	add sp, sp, 8
+	store sp, gp2, 8
+	add sp, sp, 8
+	store sp, gp3, 8
+	add sp, sp, 8
+	store sp, gp4, 8
+	add sp, sp, 8
+	store sp, gp5, 8
+	add sp, sp, 8
+	store sp, gp6, 8
+	add sp, sp, 8
+	store sp, gp7, 8
+	add sp, sp, 8
+	store sp, gp9, 8
+	add sp, sp, 8
+	store sp, gp10, 8
+	add sp, sp, 8
+	store sp, gp11, 8
+	add sp, sp, 8
+	store sp, gp12, 8
+	add sp, sp, 8
+	store sp, gp13, 8
+	add sp, sp, 8
+	store sp, gp14, 8
+	add sp, sp, 8
+	store sp, gp15, 8
+	noop
+
+	mov gp15, &nullfunc	; Set up for next call
+	; Save next program counter
+
+	add gp14, pc, 24	; return to the instruction after the branch
+	add sp, sp, 8		; Save space for the program counter
+
+	store sp, gp14, 8
+	b gp15				;;; Jump to funciton ;;;
+
+	; pc already consumed
+
+	load gp15, sp, 8
+	sub sp, sp, 8
+	load gp14, sp, 8
+	sub sp, sp, 8
+	load gp13, sp, 8
+	sub sp, sp, 8
+	load gp12, sp, 8
+	sub sp, sp, 8
+	load gp11, sp, 8
+	sub sp, sp, 8
+	load gp10, sp, 8
+	sub sp, sp, 8
+	load gp9, sp, 8
+	sub sp, sp, 8
+	load gp7, sp, 8
+	sub sp, sp, 8
+	load gp6, sp, 8
+	sub sp, sp, 8
+	load gp5, sp, 8
+	sub sp, sp, 8
+	load gp4, sp, 8
+	sub sp, sp, 8
+	load gp3, sp, 8
+	sub sp, sp, 8
+	load gp2, sp, 8
+	sub sp, sp, 8
+	load gp1, sp, 8
+	sub sp, sp, 8
+	load gp0, sp, 8
+	sub sp, sp, 8
+	load status, sp, 8
+	sub sp, sp, 8
+
+	sub sp, sp, 8	; decrement sp for the return value (was unused)
+	sub sp, sp, 8	; increment sp for the return value's size (was unused)
+
+	noop
+	noop
+	mov gp15, &exit
+	b gp15

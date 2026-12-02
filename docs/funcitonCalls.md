@@ -1,11 +1,12 @@
 # Working design
+- CPU register state
 - Function frame on the stack (funciton call)
-- all the parameters, then the size of the parameters. sp will be pointing to the size of the parameters.
-- All functions return two 8 byte words. (even void, or returning a pointer)
-    - sp points to the size of the actual return
-    - under the size is the return value
-    - if the value returned is > 8 bytes in size, you assume its a pointer to some other location you can copy from?
-        - might be missing something here, just an idea, not to be used yet...
+    - All functions return two 8 byte words. (even void, or returning a pointer)
+        - sp points to the size of the actual return
+        - under the size is the return value
+        - if the value returned is > 8 bytes in size, you assume its a pointer to some other location you can copy from?
+            - might be missing something here, just an idea, not to be used yet...
+    - all the parameters, then the size of the parameters. sp will be pointing to the size of the parameters.
 - a funciton has to know how to interperate all this info, fundementally it shouldn't need the size, and the return shouldn't need the size anyways, so I might strip this stuff out.
 
 
