@@ -1,4 +1,5 @@
 ; Implement my first function call!!
+; Some copy paste work here (see the commit this was added in) was done by AI
 
 
 
@@ -49,11 +50,25 @@ nullfunc:
 ; Minimal useful function
 ; int add1(int a) {return a+1}
 add_1:
-	asdc
+	sub gp0, sp, 16		; parameter, before the size of the parameters, and before the pc
+	load gp1, gp0, 8
+	add gp1, gp1, 1
+
+	sub gp0, sp, 168	; return value is this far before for this funciton and return value
+	store gp0, gp1, 8
+
+	add gp0, gp0, 8		; location to write return's size to
+	mov gp1, 8
+	store gp0, gp1, 8	; writes the size of the return
+
+	; return to main
+	load gp15, sp, 8
+	sub sp, sp, 8
+	mov pc, gp15
 
 ; More complext function
-; Takes a string, and two ints takes min of the two sizes, then prints that many, and returns it
-; chars and 
+; Takes a string and two nonnegative sizes, prints the shorter prefix, and returns its size.
+; The string must have room for a terminator at min(a, b).
 ; int complext(char *str, int a, int b) {
 ; 	int my_min = min(a, b);
 ; 	str[my_min] = '\0';
@@ -61,7 +76,33 @@ add_1:
 ; 	return my_min;
 ; }
 complex:
-	asdc
+	; Arguments are the string pointer, a, b, then their total size.
+	sub gp0, sp, 32
+	load gp11, gp0, 8
+	add gp0, gp0, 8
+	load gp1, gp0, 8
+	add gp0, gp0, 8
+	load gp2, gp0, 8
+	cmp gp1, gp2
+	and gp3, status, 32	; LESS
+	rsh gp3, gp3, 5	; 1 if a < b, otherwise 0
+	sub gp4, gp1, gp2
+	mul gp4, gp4, gp3
+	add gp1, gp2, gp4	; b + (a - b) * (a < b)
+	add gp0, gp11, gp1
+	store gp0, gp2, 1	; terminate the string at min(a, b)
+	sub gp0, sp, 184
+	store gp0, gp1, 8
+	add gp0, gp0, 8
+	mov gp2, 8
+	store gp0, gp2, 8
+	mov gp8, 2		; write
+	mov gp9, 1		; stdout
+	mov gp10, 16		; SOFTWARE_INTERRUPT_LOW_1
+	sysc gp10
+	load gp15, sp, 8
+	sub sp, sp, 8
+	mov pc, gp15
 
 main_nullfunc:
 	; view register state before / after
@@ -151,10 +192,220 @@ main_nullfunc:
 	load status, sp, 8
 	sub sp, sp, 8
 
-	sub sp, sp, 8	; decrement sp for the return value (was unused)
 	sub sp, sp, 8	; increment sp for the return value's size (was unused)
+	sub sp, sp, 8	; decrement sp for the return value (was unused)
 
 	noop
+	noop
+	mov gp15, &main_add_1
+	b gp15
+
+main_add_1:
+	; Reserve the return value and size, then save the caller state.
+	add sp, sp, 8
+	add sp, sp, 8
+
+	add sp, sp, 8
+	store sp, status, 8
+	add sp, sp, 8
+	store sp, gp0, 8
+	add sp, sp, 8
+	store sp, gp1, 8
+	add sp, sp, 8
+	store sp, gp2, 8
+	add sp, sp, 8
+	store sp, gp3, 8
+	add sp, sp, 8
+	store sp, gp4, 8
+	add sp, sp, 8
+	store sp, gp5, 8
+	add sp, sp, 8
+	store sp, gp6, 8
+	add sp, sp, 8
+	store sp, gp7, 8
+	add sp, sp, 8
+	store sp, gp8, 8
+	add sp, sp, 8
+	store sp, gp9, 8
+	add sp, sp, 8
+	store sp, gp10, 8
+	add sp, sp, 8
+	store sp, gp11, 8
+	add sp, sp, 8
+	store sp, gp12, 8
+	add sp, sp, 8
+	store sp, gp13, 8
+	add sp, sp, 8
+	store sp, gp14, 8
+	add sp, sp, 8
+	store sp, gp15, 8
+
+	; Push arguments and their total byte size.
+	mov gp0, 41
+	add sp, sp, 8
+	store sp, gp0, 8
+	mov gp0, 8
+	add sp, sp, 8
+	store sp, gp0, 8
+
+	mov gp15, &add_1
+	add gp14, pc, 24
+	add sp, sp, 8
+	store sp, gp14, 8
+	b gp15
+
+	; Discard arguments, then save the returned value in counter.
+	sub sp, sp, 16
+	sub gp0, sp, 144
+	load gp1, gp0, 8
+	mov gp0, &counter
+	store gp0, gp1, 8
+
+	; Restore caller state and discard the return slots.
+	load gp15, sp, 8
+	sub sp, sp, 8
+	load gp14, sp, 8
+	sub sp, sp, 8
+	load gp13, sp, 8
+	sub sp, sp, 8
+	load gp12, sp, 8
+	sub sp, sp, 8
+	load gp11, sp, 8
+	sub sp, sp, 8
+	load gp10, sp, 8
+	sub sp, sp, 8
+	load gp9, sp, 8
+	sub sp, sp, 8
+	load gp8, sp, 8
+	sub sp, sp, 8
+	load gp7, sp, 8
+	sub sp, sp, 8
+	load gp6, sp, 8
+	sub sp, sp, 8
+	load gp5, sp, 8
+	sub sp, sp, 8
+	load gp4, sp, 8
+	sub sp, sp, 8
+	load gp3, sp, 8
+	sub sp, sp, 8
+	load gp2, sp, 8
+	sub sp, sp, 8
+	load gp1, sp, 8
+	sub sp, sp, 8
+	load gp0, sp, 8
+	sub sp, sp, 8
+	load status, sp, 8
+	sub sp, sp, 8
+	sub sp, sp, 8
+	sub sp, sp, 8
+	noop
+	mov gp15, &main_complex
+	b gp15
+
+main_complex:
+	; Reserve the return value and size, then save the caller state.
+	add sp, sp, 8
+	add sp, sp, 8
+
+	add sp, sp, 8
+	store sp, status, 8
+	add sp, sp, 8
+	store sp, gp0, 8
+	add sp, sp, 8
+	store sp, gp1, 8
+	add sp, sp, 8
+	store sp, gp2, 8
+	add sp, sp, 8
+	store sp, gp3, 8
+	add sp, sp, 8
+	store sp, gp4, 8
+	add sp, sp, 8
+	store sp, gp5, 8
+	add sp, sp, 8
+	store sp, gp6, 8
+	add sp, sp, 8
+	store sp, gp7, 8
+	add sp, sp, 8
+	store sp, gp8, 8
+	add sp, sp, 8
+	store sp, gp9, 8
+	add sp, sp, 8
+	store sp, gp10, 8
+	add sp, sp, 8
+	store sp, gp11, 8
+	add sp, sp, 8
+	store sp, gp12, 8
+	add sp, sp, 8
+	store sp, gp13, 8
+	add sp, sp, 8
+	store sp, gp14, 8
+	add sp, sp, 8
+	store sp, gp15, 8
+
+	; Push arguments and their total byte size.
+	mov gp0, &msg
+	add sp, sp, 8
+	store sp, gp0, 8
+	mov gp0, 5
+	add sp, sp, 8
+	store sp, gp0, 8
+	mov gp0, 11
+	add sp, sp, 8
+	store sp, gp0, 8
+	mov gp0, 24
+	add sp, sp, 8
+	store sp, gp0, 8
+
+	mov gp15, &complex
+	add gp14, pc, 24
+	add sp, sp, 8
+	store sp, gp14, 8
+	b gp15
+
+	; Discard arguments, then save the returned value in counter.
+	sub sp, sp, 32
+	sub gp0, sp, 144
+	load gp1, gp0, 8
+	mov gp0, &counter
+	store gp0, gp1, 8
+
+	; Restore caller state and discard the return slots.
+	load gp15, sp, 8
+	sub sp, sp, 8
+	load gp14, sp, 8
+	sub sp, sp, 8
+	load gp13, sp, 8
+	sub sp, sp, 8
+	load gp12, sp, 8
+	sub sp, sp, 8
+	load gp11, sp, 8
+	sub sp, sp, 8
+	load gp10, sp, 8
+	sub sp, sp, 8
+	load gp9, sp, 8
+	sub sp, sp, 8
+	load gp8, sp, 8
+	sub sp, sp, 8
+	load gp7, sp, 8
+	sub sp, sp, 8
+	load gp6, sp, 8
+	sub sp, sp, 8
+	load gp5, sp, 8
+	sub sp, sp, 8
+	load gp4, sp, 8
+	sub sp, sp, 8
+	load gp3, sp, 8
+	sub sp, sp, 8
+	load gp2, sp, 8
+	sub sp, sp, 8
+	load gp1, sp, 8
+	sub sp, sp, 8
+	load gp0, sp, 8
+	sub sp, sp, 8
+	load status, sp, 8
+	sub sp, sp, 8
+	sub sp, sp, 8
+	sub sp, sp, 8
 	noop
 	mov gp15, &exit
 	b gp15
