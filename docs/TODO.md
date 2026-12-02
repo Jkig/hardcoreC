@@ -3,11 +3,15 @@
 - is a variable only an address, that I can naively swap into the value portion of an instruction this doens't quite work, because theoredically I shoiuld be able to point to memory past uint32 from the 0x00 address. Therefor branching should be done to only an address held in some register. I think I want asm to look like b print_func, maybe I can only branch to a specific register, and only load and store can deal with addresses?
 
 
+# stdlib.dasm and stdlib.c are the marginal things for me to work on
+- Cleans up the codebase so its easier to focus.
+- Then its onto the compiler, starting with something simple, maybe just hello world, then an if statement, then a while... and some math. its actually pretty close.
+
+
+
 ## Phase 1 COMPLETE
 - I can now write legit programs in my assembly language, and run them on my emulated processor. I think this is really cool
 
-# add a --include_stdlib flag to assembler, default will be that it does not include it
-- make sure to pull it out of the others, and test with this in use instead.. should have a seperate print test func?
 
 
 ## Phase 2 - High level language support
