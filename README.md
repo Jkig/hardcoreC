@@ -41,6 +41,12 @@ gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_l
 - you can also use debug commands
 
 
+
+## Run a binary on hardware over serial (no hardware implements this yet)
+Install pyserial with `python3 -m pip install pyserial`, then run:
+```bash
+python3 src/shell_to_real_hardware.py SERIAL_PORT echo
+```
 # Background of the project
 
 ## All pieces of the project

@@ -1,5 +1,8 @@
 import argparse
+import sys
 from enum import IntEnum
+
+import serial
 
 
 class ControlByte(IntEnum):
@@ -44,44 +47,51 @@ def parse_packet(packet: bytes) -> tuple[ControlByte, bytes]:
             return ControlByte.NAK, b""
         payload.append(byte)
         i += 1
-    if cmd == ControlByte.SOH:
-        if not payload:
-            print("Hardware sent us a write with no data")
-            return ControlByte.NAK, b""
+    if cmd == ControlByte.EOT and not payload:
+        return ControlByte.NAK, b""
+    if cmd == ControlByte.SOH and not payload:
+        print("Hardware sent us a write with no data")
+        return ControlByte.NAK, b""
     return cmd, bytes(payload)
 
-def main(IO_path: str, binary_path: str) -> None:
-    print(f"Loading {binary_path} onto machine at {IO_path}")
-    '''
-    # Establish connection to this serial port
-
-    send_bytes(connection_to_hw, build_packet(the binary at binary_path))
-    response = read(connection_to_hw)
-    if response != ControlByte.ACK:
-        print("Failed to write binary to hardware")
-        return -1
-    '''
-
+def read_packet(connection) -> bytes:
+    packet = bytearray()
+    escaped = False
     while True:
-        # now the communication is established, comments are less clear than python code IMO
-        full_msg = read(connection_to_hw)
-        cmd, payload = parse_packet(full_msg)
-        if cmd == ControlByte.NAK:
-            print("Parsing failed!")
+        byte = connection.read(1)
+        if not byte:
+            raise EOFError("Serial connection closed while reading a packet")
+        packet.extend(byte)
+        if len(packet) > 2 and byte[0] == ControlByte.ETX and not escaped:
+            return bytes(packet)
+        if len(packet) > 2:
+            escaped = byte[0] == ControlByte.ESC and not escaped
+
+def main(IO_path: str, binary_path: str) -> int:
+    print(f"Loading {binary_path} onto machine at {IO_path}", flush=True)
+    # pyserial defaults: 9600 baud, 8N1.
+    with open(binary_path, "rb") as binary, serial.Serial(IO_path) as connection:
+        connection.write(build_packet(binary.read()))
+        if connection.read(1) != bytes([ControlByte.ACK]):
+            print("Failed to write binary to hardware")
             return -1
-        elif cmd == ControlByte.EOT:
-            # TODO: There is status to return
-            return 0
-        elif cmd == ControlByte.SOH:
-            print(payload)
-        elif cmd == ControlByte.ENQ:
-            user_input = input("")
-            write(connection_to_hw, connection_to_hw)
-            read(connection_to_hw)
-            ack_cmd, payload = parse_packet(full_msg)
-            if ack_cmd != ControlByte.ACK:
-                print("write not acknowledged")
+
+        while True:
+            cmd, payload = parse_packet(read_packet(connection))
+            if cmd == ControlByte.NAK:
+                print("Parsing failed!")
                 return -1
+            elif cmd == ControlByte.EOT:
+                return payload[0]
+            elif cmd == ControlByte.SOH:
+                sys.stdout.buffer.write(payload)
+                sys.stdout.buffer.flush()
+            elif cmd == ControlByte.ENQ:
+                connection.write(build_packet(input("").encode()))
+                ack_cmd, _ = parse_packet(read_packet(connection))
+                if ack_cmd != ControlByte.ACK:
+                    print("write not acknowledged")
+                    return -1
 
 
 
@@ -92,4 +102,4 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    main(args.IO_path, args.binary)
+    sys.exit(main(args.IO_path, args.binary))
