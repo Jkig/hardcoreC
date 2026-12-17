@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 // External globals
 extern uint64_t program_state;
@@ -25,6 +27,12 @@ void interrupt(uint8_t interrupt_no) {
 
   if (interrupt_sub_number == READ) {
     if (interrupt_auxiliary_info == STD_IN) {
+      // The serial adapter needs to know when to ask the user for input.
+      const char *notify_fd = getenv("PROCESSOR_INPUT_NOTIFY_FD");
+      if (notify_fd) {
+        fflush(stdout);
+        write(atoi(notify_fd), "R", 1);
+      }
       char c;
       int i = 0;
       while ((c = getchar()) != '\n' && c != EOF) {

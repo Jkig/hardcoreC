@@ -42,11 +42,20 @@ gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_l
 
 
 
-## Run a binary on hardware over serial (no hardware implements this yet)
+## Run a binary on hardware over serial
+- (no hardware implements this yet)
 Install pyserial with `python3 -m pip install pyserial`, then run:
 ```bash
 python3 src/shell_to_hw.py SERIAL_PORT echo
 ```
+
+### To use the emulator instead instead of hardware, rebuild `proc` as above and run:
+- The point of this is to test the above, with our easier to test and easier to accept as good software implementation of the CPU. If you are trying to use the software implementation, using it direction is.. the same, and simpler for the user.
+```bash
+python3 src/emulate_hardware.py ./proc
+```
+In another terminal, use the printed port as `SERIAL_PORT` in the command above.
+
 ### (this is where a digital logic firmware person can step straight in and have some fun!)
 - See docs/hw_and_shell_to_hw.png
 
