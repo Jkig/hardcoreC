@@ -2,7 +2,7 @@ import argparse
 from enum import IntEnum
 
 
-class ControlByte(Enum):
+class ControlByte(IntEnum):
     SOH = 0x01  # Start of Heading (hardware is about to give an output to the user)
     STX = 0x02  # Start of Text
     ETX = 0x03  # End of Text
@@ -12,20 +12,43 @@ class ControlByte(Enum):
     NAK = 0x15  # Negative Acknowledge (Request Retry)
     ESC = 0x1B  # Escape
 
+
+CONTROL_BYTES = {byte.value for byte in ControlByte}
+
 def build_packet(payload: bytes) -> bytes:
     # I would add a CRC or FEC in reality
-    # I need to add esc byte for these control ones
-    return bytes([ControlByte.STX]) + payload + bytes([ControlByte.ETX])
+    escaped = bytearray()
+    for byte in payload:
+        if byte in CONTROL_BYTES:
+            escaped.append(ControlByte.ESC)
+        escaped.append(byte)
+    return bytes([ControlByte.STX]) + escaped + bytes([ControlByte.ETX])
 
-def parse_packet(packet: bytes) -> tuple[str, bytes]:
-    # remove first byte and last byte (framing) and 
-    # Structured as STX, cmd(read | write | terminate_communication), payload(optional), ETX
-    # use ControlByte.NAC as a cmd when bad payload or invalid msg
+def parse_packet(packet: bytes) -> tuple[ControlByte, bytes]:
+    # Structured as STX, cmd, payload(optional), ETX.
+    if len(packet) < 3 or packet[0] != ControlByte.STX or packet[-1] != ControlByte.ETX:
+        return ControlByte.NAK, b""
+    if packet[1] not in (ControlByte.SOH, ControlByte.ENQ, ControlByte.EOT, ControlByte.ACK, ControlByte.NAK):
+        return ControlByte.NAK, b""
+    cmd = ControlByte(packet[1])
+    payload = bytearray()
+    i = 2
+    while i < len(packet) - 1:
+        byte = packet[i]
+        if byte == ControlByte.ESC:
+            i += 1
+            if i >= len(packet) - 1 or packet[i] not in CONTROL_BYTES:
+                return ControlByte.NAK, b""
+            byte = packet[i]
+        elif byte in CONTROL_BYTES:
+            return ControlByte.NAK, b""
+        payload.append(byte)
+        i += 1
     if cmd == ControlByte.SOH:
         if not payload:
             print("Hardware sent us a write with no data")
-            cmd = ControlByte.NAK
-    return cmd, payload
+            return ControlByte.NAK, b""
+    return cmd, bytes(payload)
 
 def main(IO_path: str, binary_path: str) -> None:
     print(f"Loading {binary_path} onto machine at {IO_path}")
