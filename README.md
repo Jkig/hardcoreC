@@ -45,7 +45,7 @@ gcc src/processor.c src/implementInstructions.c src/Assembler_helpers.c src/os_l
 ## Run a binary on hardware over serial (no hardware implements this yet)
 Install pyserial with `python3 -m pip install pyserial`, then run:
 ```bash
-python3 src/shell_to_real_hardware.py SERIAL_PORT echo
+python3 src/shell_to_hw.py SERIAL_PORT echo
 ```
 ### (this is where a digital logic firmware person can step straight in and have some fun!)
 - See docs/hw_and_shell_to_hw.png
